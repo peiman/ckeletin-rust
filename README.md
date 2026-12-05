@@ -22,6 +22,36 @@
 
 ---
 
+## Built with ckeletin-rust? Show it
+
+[![Built with ckeletin-rust](https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg)](https://github.com/peiman/ckeletin-rust)
+
+This credit can be removed.
+
+The image means this project is built on ckeletin-rust. It does not mean ckeletin-rust endorsed or reviewed the project. Use the image unchanged and link it to the repository above. The badge is a credit, not the licence notice.
+
+Markdown:
+
+```markdown
+[![Built with ckeletin-rust](https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg)](https://github.com/peiman/ckeletin-rust)
+```
+
+HTML:
+
+```html
+<a href="https://github.com/peiman/ckeletin-rust">
+  <img src="https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg" alt="Built with ckeletin-rust" height="20">
+</a>
+```
+
+Plain text, for a file nobody renders:
+
+```text
+Built with ckeletin-rust · https://github.com/peiman/ckeletin-rust
+```
+
+Projects that use it are listed in [SHOWCASE.md](SHOWCASE.md).
+
 ## TL;DR
 
 ckeletin-rust is an AI-first Rust CLI framework. The architecture is a Cargo workspace, so a layer that imports the wrong crate does not compile. You get production-ready infrastructure with an updatable framework layer, and your application crates stay yours.
