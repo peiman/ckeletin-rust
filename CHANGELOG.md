@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A "built with ckeletin-rust" credit.** The image is `logo/built-with-ckeletin-rust.svg`. The copy-paste lines are in the README. The project list is `SHOWCASE.md`.
+
 - **Framework 0.2.40.** A command chooses the non-zero exit for an error with
   `ExitError`. The process exits with that code. In `--output json`,
   `success` exits 0 and `error` exits non-zero. `--help` and `--version`
