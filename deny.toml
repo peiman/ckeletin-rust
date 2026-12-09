@@ -14,6 +14,9 @@ allow = [
     "Unicode-3.0",
     "Unicode-DFS-2016",
     "CDLA-Permissive-2.0",
+    # Permissive, MIT-like. ratatui-core depends on foldhash (Zlib), so any
+    # TUI built on ratatui needs it.
+    "Zlib",
 ]
 confidence-threshold = 0.8
 
