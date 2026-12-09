@@ -20,37 +20,9 @@
 
 </div>
 
+The version badge is the application release. The framework version a derived project fetches is in `.ckeletin/VERSION`. It is 0.2.41.
+
 ---
-
-## Built with ckeletin-rust? Show it
-
-[![Built with ckeletin-rust](https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg)](https://github.com/peiman/ckeletin-rust)
-
-This credit can be removed.
-
-The image means this project is built on ckeletin-rust. It does not mean ckeletin-rust endorsed or reviewed the project. Use the image unchanged and link it to the repository above. The badge is a credit, not the licence notice.
-
-Markdown:
-
-```markdown
-[![Built with ckeletin-rust](https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg)](https://github.com/peiman/ckeletin-rust)
-```
-
-HTML:
-
-```html
-<a href="https://github.com/peiman/ckeletin-rust">
-  <img src="https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg" alt="Built with ckeletin-rust" height="20">
-</a>
-```
-
-Plain text, for a file nobody renders:
-
-```text
-Built with ckeletin-rust · https://github.com/peiman/ckeletin-rust
-```
-
-Projects that use it are listed in [SHOWCASE.md](SHOWCASE.md).
 
 ## TL;DR
 
@@ -148,6 +120,36 @@ my-app/
 **The framework** keeps working: config, tracing, the JSON envelope, and the update guard, replaced independently of your crates.
 
 `ckeletin-project.toml` lives outside `.ckeletin/` and survives an update. That file is where project defaults and the layer allowlists belong.
+
+## Built with ckeletin-rust? Show it
+
+[![Built with ckeletin-rust](https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg)](https://github.com/peiman/ckeletin-rust)
+
+This credit can be removed.
+
+The image means this project is built on ckeletin-rust. It does not mean ckeletin-rust endorsed or reviewed the project. Use the image unchanged and link it to the repository above. The badge is a credit, not the licence notice.
+
+Markdown:
+
+```markdown
+[![Built with ckeletin-rust](https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg)](https://github.com/peiman/ckeletin-rust)
+```
+
+HTML:
+
+```html
+<a href="https://github.com/peiman/ckeletin-rust">
+  <img src="https://raw.githubusercontent.com/peiman/ckeletin-rust/main/logo/built-with-ckeletin-rust.svg" alt="Built with ckeletin-rust" height="20">
+</a>
+```
+
+Plain text, for a file nobody renders:
+
+```text
+Built with ckeletin-rust · https://github.com/peiman/ckeletin-rust
+```
+
+Projects that use it are listed in [SHOWCASE.md](SHOWCASE.md).
 
 ---
 

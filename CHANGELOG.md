@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README says the version badge is the application release, and names framework 0.2.41. The "built with" credit sits after the project story.
+
 ### Added
 
 - **A "built with ckeletin-rust" credit.** The image is `logo/built-with-ckeletin-rust.svg`. The copy-paste lines are in the README. The project list is `SHOWCASE.md`.
