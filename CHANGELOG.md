@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **serde_json 1.0.157 and serde 1.0.230.** `cargo deny` failed on RUSTSEC-2026-0649, -0650 and -0659 (serde_json 1.0.154) and on yanked serde, serde_core and serde_derive 1.0.229. Lockfile only.
+
 - **Framework 0.2.41.** A failed framework update can be run again. `just ckeletin-update-continue` reads the previous version from the last commit when no environment is set. The `check_failed` message prints that command with the values filled in.
 
 - **Framework 0.2.39.** With a bin-only cli, the drift guard no longer says
