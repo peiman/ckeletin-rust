@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`deny.toml` allows the Zlib licence.** Zlib is a permissive, MIT-like licence. ratatui 0.30 depends on foldhash, which is Zlib-licensed, so without it a project that adds a TUI fails `cargo deny`. New projects get this default; an existing project adds `"Zlib"` to its own `deny.toml` when it adds ratatui.
+
 - The README says the version badge is the application release, and names framework 0.2.41. The "built with" credit sits after the project story.
 
 ### Added
