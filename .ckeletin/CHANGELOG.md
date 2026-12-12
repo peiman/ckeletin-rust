@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The output layer checks writes and flushes before recording delivery. BuildInfo serializes missing tree status as unknown. Refresh retains all fields of the upstream manifest.
+
+- Compatibility checks now run in an isolated project copy. Updates preserve unrelated staged work and refuse local lockfile changes. The conformance gate rejects unmet requirements. JSON audit entries include the serialized payload.
+
 ## [0.2.41] - 2026-11-25
 
 ### Fixed

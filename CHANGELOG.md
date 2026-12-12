@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A failed stdout write or flush fails the command before the audit log records success. Version JSON reports an unknown working tree when the commit is unknown.
+- The reference release checks the complete vendored manifest against the published spec. Local conformance remains offline.
+
+- Compatibility checks now run in an isolated project copy. Updates preserve unrelated staged work and refuse local lockfile changes. The conformance gate rejects unmet requirements. JSON audit entries include the serialized payload. Invalid project settings return a structured error in JSON mode.
+
 - **serde_json 1.0.157 and serde 1.0.230.** `cargo deny` failed on RUSTSEC-2026-0649, -0650 and -0659 (serde_json 1.0.154) and on yanked serde, serde_core and serde_derive 1.0.229. Lockfile only.
 
 - **Framework 0.2.41.** A failed framework update can be run again. `just ckeletin-update-continue` reads the previous version from the last commit when no environment is set. The `check_failed` message prints that command with the values filled in.

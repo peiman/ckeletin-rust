@@ -8,6 +8,6 @@ use infrastructure::output::{ExitError, Output};
 pub fn execute(output: &Output) -> Result<(), ExitError> {
     let result = ping::execute();
     let command = crate::command_id(&["ping"]);
-    output.success(&command, &result, &mut std::io::stdout())?;
+    output.success_stdout(&command, &result)?;
     Ok(())
 }

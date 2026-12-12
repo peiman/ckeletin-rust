@@ -18,18 +18,11 @@ fn main() {
 
 /// JSON shape comes from `[output] envelope` in ckeletin-project.toml.
 /// A missing table keeps the total envelope.
-fn make_output(json_mode: bool) -> Output {
-    let mode = if json_mode {
+fn output_mode(json_mode: bool) -> OutputMode {
+    if json_mode {
         OutputMode::Json
     } else {
         OutputMode::Human
-    };
-    match Output::from_project_dir(mode, std::path::Path::new(".")) {
-        Ok(output) => output,
-        Err(err) => {
-            eprintln!("Error: {err}");
-            std::process::exit(1);
-        }
     }
 }
 
@@ -108,7 +101,10 @@ fn render_failure(
     error: &(dyn std::error::Error + 'static),
 ) -> i32 {
     let json_mode = resolve_output_mode(explicit_output, config_json);
-    let output = make_output(json_mode);
+    // If project configuration itself failed, fall back to the full envelope.
+    let mode = output_mode(json_mode);
+    let output = Output::from_project_dir(mode.clone(), std::path::Path::new("."))
+        .unwrap_or_else(|_| Output::new(mode));
     let code = failure_code(error);
     let _ = output.error(
         cmd_name,
@@ -294,7 +290,16 @@ fn run_inner(cli: root::Cli) -> Result<(LogGuard, ()), RunError> {
         json_mode,
     })?;
 
-    let output = make_output(json_mode);
+    let output = match Output::from_project_dir(output_mode(json_mode), std::path::Path::new(".")) {
+        Ok(output) => output,
+        Err(message) => {
+            return Err(RunError::PostConfig {
+                guard,
+                error: message.into(),
+                json_mode,
+            });
+        }
+    };
 
     // Dispatch to command handler. On failure, wrap the error as PostConfig so
     // the caller receives the guard alongside the error — keeping the audit

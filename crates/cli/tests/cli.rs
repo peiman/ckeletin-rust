@@ -118,10 +118,11 @@ fn version_command_json_has_fields() {
         "data.commit must be a string"
     );
     assert!(v["data"]["date"].is_string(), "data.date must be a string");
-    assert!(
-        v["data"]["dirty"].is_boolean(),
-        "data.dirty must be a boolean"
-    );
+    if v["data"]["commit"] == "unknown" {
+        assert_eq!(v["data"]["dirty"], "unknown");
+    } else {
+        assert!(v["data"]["dirty"].is_boolean());
+    }
 }
 
 #[test]
@@ -386,6 +387,31 @@ fn audit_log_content_contains_output_success_event_and_data() {
         content.contains("ckeletin-rust is alive"),
         "audit log must contain the rendered ping data, got:\n{content}"
     );
+}
+
+#[test]
+fn json_audit_contains_the_complete_catalog() {
+    let tmp = tempfile::tempdir().unwrap();
+    let result = audit_cmd(tmp.path())
+        .args(["--output", "json", "catalog"])
+        .assert()
+        .success();
+    let expected = parse_json_stdout(&result);
+    let logs = tmp.path().join("ckeletin-rust").join("logs");
+    for entry in std::fs::read_dir(logs).unwrap() {
+        let log = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        for line in log.lines() {
+            let record: serde_json::Value = serde_json::from_str(line).unwrap();
+            let fields = &record["fields"];
+            if fields["message"] == "output.success" && fields["command"] == "catalog" {
+                let payload: serde_json::Value =
+                    serde_json::from_str(fields["data"].as_str().unwrap()).unwrap();
+                assert_eq!(payload, expected["data"]);
+                return;
+            }
+        }
+    }
+    panic!("missing catalog audit event");
 }
 
 // ── Build identity tests (CKSPEC-OUT-006) ─────────────────────────────────
@@ -752,4 +778,32 @@ fn catalog_human_mode_renders_a_readable_tree() {
         .success()
         .stdout(predicate::str::contains("Commands:"))
         .stdout(predicate::str::contains("ping"));
+}
+
+#[test]
+fn hardening_malformed_project_uses_json_error() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("ckeletin-project.toml"), "[defaults\n").unwrap();
+    let result = cmd()
+        .current_dir(dir.path())
+        .args(["--output", "json", "ping"])
+        .assert()
+        .failure();
+    let error = parse_json_stdout(&result);
+    assert_eq!(error["command"], "ping");
+    assert_eq!(error["status"], "error");
+    assert!(error["data"].is_null());
+    assert!(error["error"]["message"].is_string());
+}
+
+#[cfg(unix)]
+#[test]
+fn readonly_stdout_fails_the_command() {
+    let sink = std::fs::File::open("/dev/null").unwrap();
+    let result = std::process::Command::new(assert_cmd::cargo::cargo_bin!("ckeletin-rust"))
+        .args(["--no-audit", "--output", "json", "ping"])
+        .stdout(sink)
+        .status()
+        .unwrap();
+    assert!(!result.success());
 }

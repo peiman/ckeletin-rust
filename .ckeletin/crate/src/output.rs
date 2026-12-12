@@ -197,14 +197,13 @@ pub struct Output {
 
 impl Output {
     pub fn new(mode: OutputMode) -> Self {
-        Self {
-            mode,
-            style: EnvelopeStyle::Total,
-        }
+        Self::with_style(mode, EnvelopeStyle::Total)
     }
 
     /// Render with an explicit envelope. `Output::new` stays on the total schema.
     pub fn with_style(mode: OutputMode, style: EnvelopeStyle) -> Self {
+        #[cfg(test)]
+        tests::init_capture();
         Self { mode, style }
     }
 
@@ -259,6 +258,25 @@ impl Output {
         Ok(())
     }
 
+    /// Write to the actual stdout descriptor. On Unix the standard stdout
+    /// handle treats a bad descriptor as a successful write, which would let
+    /// an undelivered result enter the audit log.
+    pub fn success_stdout<T: Serialize + std::fmt::Display>(
+        &self,
+        command: &str,
+        data: &T,
+    ) -> io::Result<()> {
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsFd;
+            let stdout = io::stdout().lock();
+            let file = std::fs::File::from(stdout.as_fd().try_clone_to_owned()?);
+            self.success(command, data, &mut io::BufWriter::new(file))
+        }
+        #[cfg(not(unix))]
+        self.success(command, data, &mut io::stdout())
+    }
+
     /// Render success output to the provided writer.
     ///
     /// Human mode: Display format to stdout.
@@ -275,16 +293,23 @@ impl Output {
         data: &T,
         out: &mut dyn Write,
     ) -> io::Result<()> {
+        // A Display implementation can omit fields. Shadow the representation
+        // selected by the caller only after the write succeeds.
         match self.mode {
-            OutputMode::Human => writeln!(out, "{data}")?,
+            OutputMode::Human => {
+                writeln!(out, "{data}")?;
+                out.flush()?;
+                tracing::debug!(command = command, data = %data, "output.success");
+            }
             OutputMode::Json => {
                 let envelope = Envelope::success(command, data).map_err(io::Error::other)?;
                 self.write_json(out, &envelope.status, command, envelope.data.as_ref(), None)?;
+                out.flush()?;
+                if let Some(payload) = envelope.data {
+                    tracing::debug!(command = command, data = %payload, "output.success");
+                }
             }
         }
-        // Shadow log AFTER the successful write: the audit stream records what
-        // actually reached the user (CKSPEC-OUT-004).
-        tracing::debug!(command = command, data = %data, "output.success");
         Ok(())
     }
 
@@ -311,6 +336,7 @@ impl Output {
             }
         }
         // Shadow log AFTER the successful write (CKSPEC-OUT-004, Principle 1).
+        out.flush()?;
         tracing::debug!(command = command, text = msg, "output.message");
         Ok(())
     }
@@ -334,6 +360,10 @@ impl Output {
             }
         }
         // Shadow log AFTER the successful write (CKSPEC-OUT-004, Principle 1).
+        match self.mode {
+            OutputMode::Human => stderr.flush()?,
+            OutputMode::Json => stdout.flush()?,
+        }
         tracing::debug!(command = command, error = err_msg, "output.error");
         Ok(())
     }
@@ -569,45 +599,90 @@ mod tests {
         assert!(parsed.is_object());
     }
 
+    #[test]
+    fn buffered_failure_reaches_the_caller() {
+        struct FailFlush;
+        impl std::io::Write for FailFlush {
+            fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+                Ok(data.len())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Err(io::Error::other("flush failed"))
+            }
+        }
+        for mode in [OutputMode::Human, OutputMode::Json] {
+            let output = Output::new(mode);
+            assert!(output.success("ping", &"pong", &mut FailFlush).is_err());
+            assert!(output.message("ping", "pong", &mut FailFlush).is_err());
+            assert!(
+                output
+                    .error("ping", "bad", &mut FailFlush, &mut FailFlush)
+                    .is_err()
+            );
+        }
+    }
+
     // --- Shadow-logging tests (CKSPEC-OUT-004) ---
     //
     // The audit stream must contain at least the data rendered to the user,
     // not just the command name. These capture the tracing events Output emits
     // and assert the rendered data / message text is present.
 
-    use std::sync::{Arc, Mutex};
+    thread_local! {
+        static CAPTURE: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
 
-    #[derive(Clone)]
-    struct CaptureWriter(Arc<Mutex<Vec<u8>>>);
+    struct CaptureWriter;
 
     impl std::io::Write for CaptureWriter {
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(buf);
+            CAPTURE.with_borrow_mut(|bytes| bytes.extend_from_slice(buf));
             Ok(buf.len())
         }
+
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
     }
 
-    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for CaptureWriter {
-        type Writer = CaptureWriter;
-        fn make_writer(&'a self) -> Self::Writer {
-            self.clone()
-        }
+    // A callsite can first run on a non-capturing test thread. Install the
+    // test subscriber once, before any output test writes to the audit stream.
+    // The test runner gives each thread its own capture buffer.
+    pub(super) fn init_capture() {
+        static INIT: std::sync::Once = std::sync::Once::new();
+        INIT.call_once(|| {
+            let subscriber = tracing_subscriber::fmt()
+                .with_writer(|| CaptureWriter)
+                .with_max_level(tracing::Level::DEBUG)
+                .finish();
+            tracing::subscriber::set_global_default(subscriber).unwrap();
+        });
     }
 
-    /// Run `f` with a thread-local tracing subscriber capturing DEBUG events,
-    /// returning everything that was logged.
     fn capture_shadow_log(f: impl FnOnce()) -> String {
-        let buf = Arc::new(Mutex::new(Vec::new()));
-        let subscriber = tracing_subscriber::fmt()
-            .with_writer(CaptureWriter(buf.clone()))
-            .with_max_level(tracing::Level::DEBUG)
-            .finish();
-        tracing::subscriber::with_default(subscriber, f);
-        let bytes = buf.lock().unwrap().clone();
-        String::from_utf8(bytes).unwrap()
+        CAPTURE.with_borrow_mut(Vec::clear);
+        f();
+        String::from_utf8(CAPTURE.take()).unwrap()
+    }
+
+    #[test]
+    fn json_shadow_includes_non_display_fields() {
+        #[derive(serde::Serialize)]
+        struct Example {
+            only_in_json: bool,
+        }
+        impl fmt::Display for Example {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("human")
+            }
+        }
+        let logged = capture_shadow_log(|| {
+            Output::new(OutputMode::Json)
+                .success("catalog", &Example { only_in_json: true }, &mut Vec::new())
+                .unwrap();
+        });
+        assert!(logged.contains("only_in_json"), "{logged}");
     }
 
     #[test]
