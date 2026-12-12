@@ -126,11 +126,12 @@ run_update_validation() {
     git diff HEAD -- .ckeletin/CHANGELOG.md || true
     if [ "$REQ_COMMIT" = "true" ]; then
         git add -- .ckeletin/ Cargo.lock .ckeletin-imported ':(exclude).ckeletin/cache'
-        git commit -m "chore: update ckeletin framework from v$OLD_VERSION to v$NEW_VERSION"
+        git commit --only -m "chore: update ckeletin framework from v$OLD_VERSION to v$NEW_VERSION" \
+            -- .ckeletin/ Cargo.lock .ckeletin-imported ':(exclude).ckeletin/cache'
         COMMITTED=true
     else
         echo "Applied and left uncommitted."
-        echo "  git add .ckeletin/ Cargo.lock .ckeletin-imported && git commit -m \"chore: update ckeletin framework from v$OLD_VERSION to v$NEW_VERSION\""
+        echo "  git add .ckeletin/ Cargo.lock .ckeletin-imported && git commit --only -m \"chore: update ckeletin framework from v$OLD_VERSION to v$NEW_VERSION\" -- .ckeletin/ Cargo.lock .ckeletin-imported"
         COMMITTED=false
     fi
     printf 'CKELETIN_UPDATE_RESULT={"status":"updated","from":"%s","to":"%s","committed":%s,"rolled_back":false,"reason":null,"discarded":%s}\n' \
