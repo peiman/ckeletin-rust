@@ -25,7 +25,7 @@ pub fn build(root: &ClapCommand) -> Catalog {
 pub fn execute(output: &Output) -> Result<(), ExitError> {
     let catalog = build(&Cli::command());
     let command = crate::command_id(&["catalog"]);
-    output.success(&command, &catalog, &mut std::io::stdout())?;
+    output.success_stdout(&command, &catalog)?;
     Ok(())
 }
 

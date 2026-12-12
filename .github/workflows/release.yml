@@ -50,6 +50,13 @@ jobs:
       - name: Install just
         run: cargo install just --version "$(tr -d '[:space:]' < .github/JUST_VERSION)" --locked
 
+      - name: Verify the reference manifest against the current spec
+        if: github.repository == 'peiman/ckeletin-rust'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/peiman/ckeletin/main/spec/requirements.json | cmp conformance/requirements.json -
+
       - name: Conformance gate (must be green to release)
         run: just conform
 

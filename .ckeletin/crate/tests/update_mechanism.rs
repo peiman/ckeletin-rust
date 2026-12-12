@@ -1109,7 +1109,7 @@ fn compatibility_check_does_not_restore_an_uncommitted_update() {
     );
 }
 
-/// The compatibility trap restores `Cargo.lock` bytes from HEAD. Regenerating
+/// A compatibility check preserves committed lockfile bytes. Regenerating
 /// the lock would drop a committed comment.
 #[test]
 fn compatibility_restores_the_committed_lockfile() {
@@ -1139,7 +1139,7 @@ fn compatibility_restores_the_committed_lockfile() {
     assert_eq!(
         std::fs::read_to_string(&lock_path).unwrap(),
         lock,
-        "Cargo.lock must be restored from HEAD, not regenerated"
+        "Cargo.lock must be unchanged"
     );
     assert_eq!(
         std::fs::read_to_string(fix.consumer.join(".ckeletin/VERSION"))
@@ -1350,4 +1350,60 @@ fn check_failed_reason_includes_the_gate_output() {
     assert_eq!(again_result["status"], "check_failed", "{again_result}");
     assert_eq!(again_result["from"], "1.0.0", "{again_result}");
     assert_eq!(again_result["committed"], false, "{again_result}");
+}
+
+#[test]
+fn hardening_preview_keeps_index_and_working_files() {
+    if !require_just("hardening_preview_keeps_index_and_working_files") {
+        return;
+    }
+    let fix = update_fixture(Some("2.0.0"));
+    let dir = &fix.consumer;
+    let lock = dir.join("Cargo.lock");
+    assert!(
+        Command::new("cargo")
+            .arg("generate-lockfile")
+            .current_dir(dir)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let base = std::fs::read_to_string(&lock).unwrap();
+    commit_all(dir, "baseline lock");
+    std::fs::write(&lock, format!("{base}# staged\n")).unwrap();
+    git(dir, &["add", "Cargo.lock"]);
+    let staged = git(dir, &["show", ":Cargo.lock"]);
+    let working = format!("{base}# working\n");
+    std::fs::write(&lock, &working).unwrap();
+    for success in [true, false] {
+        let end = if success { "true" } else { "false" };
+        std::fs::write(
+            dir.join("Justfile"),
+            format!(
+                "import '.ckeletin/Justfile'\ncheck:\n    touch preview-side-effect\n    {end}\n"
+            ),
+        )
+        .unwrap();
+        let out = run_just(dir, &["ckeletin-update-check-compatibility"]);
+        assert_eq!(out.status.success(), success, "{out:?}");
+        assert_eq!(std::fs::read_to_string(&lock).unwrap(), working);
+        assert_eq!(git(dir, &["show", ":Cargo.lock"]), staged);
+        assert!(!dir.join("preview-side-effect").exists());
+    }
+}
+
+#[test]
+fn hardening_update_leaves_unrelated_staged_changes_alone() {
+    if !require_just("hardening_update_leaves_unrelated_staged_changes_alone") {
+        return;
+    }
+    let fix = update_fixture(Some("2.0.0"));
+    std::fs::write(fix.consumer.join("mine.txt"), "mine").unwrap();
+    git(&fix.consumer, &["add", "mine.txt"]);
+    let out = run_just(&fix.consumer, &["ckeletin-update"]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(
+        git(&fix.consumer, &["diff", "--cached", "--name-only"]).trim(),
+        "mine.txt"
+    );
 }

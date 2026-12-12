@@ -354,6 +354,12 @@ ckeletin-update version="main" discard_local="false" commit="true":
     if [ "$state" = "true" ]; then
         DISCARDED=true
     fi
+    # The update owns these paths and may need to roll them back.
+    if [ -n "$(git status --porcelain -- Cargo.lock .ckeletin-imported)" ]; then
+        echo "Update stopped. Preserve local changes to Cargo.lock or .ckeletin-imported before continuing." >&2
+        echo 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"local_project_changes","committed":false,"discarded":false}'
+        exit 1
+    fi
     OLD_VERSION=$(git show HEAD:.ckeletin/VERSION | tr -d '[:space:]')
     # shellcheck source=scripts/framework-lock.sh
     source .ckeletin/scripts/framework-lock.sh
@@ -480,22 +486,19 @@ ckeletin-update-check-compatibility version="main":
     if [ -n "$(printf '%s' "$note" | tr -d '[:space:]')" ]; then
         printf '\n%s\n' "$note"
     fi
-    # Restore the committed framework no matter how we exit. .ckeletin/ is clean
-    # (checked above), so restoring from HEAD is a reliable, interrupt-safe undo.
-    # `git restore --source=HEAD --staged --worktree` removes added files AND
-    # restores deleted/modified files, leaving porcelain clean (unlike `git checkout
-    # HEAD -- .ckeletin/` which leaves upstream-added files staged).
+    # Keep both the user's index and the working files out of the preview.
+    # A local shared clone gives the gate normal repository metadata without
+    # copying the object store. Overlay current files, including untracked work.
+    candidate=$(git rev-parse --verify "$CHECKOUT_REF^{commit}")
+    preview=$(mktemp -d)
+    trap 'rm -rf "$preview"' EXIT
+    git clone --quiet --shared --no-checkout . "$preview/project"
+    git -C "$preview/project" read-tree HEAD
+    rsync -a --exclude='/.git' --exclude='/.ckeletin' --exclude='/target' ./ "$preview/project/"
     # shellcheck source=scripts/framework-lock.sh
     source .ckeletin/scripts/framework-lock.sh
-    # Restore the committed framework and its lockfile. Sourcing the helpers
-    # above keeps restore_framework_lock available after .ckeletin/ is put back.
-    restore() {
-        git restore --source=HEAD --staged --worktree -- .ckeletin/
-        restore_framework_lock
-    }
-    trap restore EXIT
-    # Wholesale replacement — see ckeletin-update for rationale.
-    git restore --source="$CHECKOUT_REF" --staged --worktree -- .ckeletin/
+    cd "$preview/project"
+    git restore --source="$candidate" --staged --worktree -- .ckeletin/
     refresh_framework_lock
     # Run the FULL gate (`just check`), not just `cargo check` — so this also
     # surfaces clippy/test failures a release might introduce (e.g. tightened
@@ -509,7 +512,7 @@ ckeletin-update-check-compatibility version="main":
         echo "Compatible — 'just check' passes against the update."
         echo ""
         echo "Changes available:"
-        git diff --stat HEAD "$CHECKOUT_REF" -- .ckeletin/
+        git diff --stat HEAD "$candidate" -- .ckeletin/
         echo ""
         echo "Run: just ckeletin-update"
     else

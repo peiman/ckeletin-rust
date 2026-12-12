@@ -40,7 +40,7 @@ pub fn current() -> BuildInfo {
 /// `Err(ExitError::new(message, code))` chooses the non-zero process exit.
 pub fn execute(output: &Output) -> Result<(), ExitError> {
     let command = crate::command_id(&["version"]);
-    output.success(&command, &current(), &mut std::io::stdout())?;
+    output.success_stdout(&command, &current())?;
     Ok(())
 }
 
