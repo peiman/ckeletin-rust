@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Framework configuration tests now use explicit defaults. Applications can set JSON output or a log level in `ckeletin-project.toml` without breaking the update check.
+
 - Repeating `just ckeletin-update` for the recorded commit returns `up_to_date` when the framework tree matches. It leaves the lockfile and staged work untouched.
 
 - The output layer checks writes and flushes before recording delivery. BuildInfo serializes missing tree status as unknown. Refresh retains all fields of the upstream manifest.

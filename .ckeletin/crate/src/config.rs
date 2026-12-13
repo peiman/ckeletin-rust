@@ -291,7 +291,9 @@ mod tests {
         // disturbing the other defaults.
         let mut file = NamedTempFile::with_suffix(".toml").unwrap();
         writeln!(file, "log_file_enabled = false").unwrap();
-        let config = Config::load(Some(file.path().to_str().unwrap()), TEST_PREFIX).unwrap();
+        let config =
+            Config::load_with_project_toml(Some(file.path().to_str().unwrap()), TEST_PREFIX, "")
+                .unwrap();
         assert!(!config.log_file_enabled);
         assert_eq!(config.log_level, "info");
         assert!(!config.json);
@@ -331,9 +333,10 @@ mod tests {
         );
     }
 
-    /// Helper: map Config::load's Box<dyn Error> into figment::Error for Jail closures.
+    /// Tests of framework defaults and environment precedence must not inherit
+    /// the consuming application's embedded project defaults.
     fn load_in_jail(config_path: Option<&str>, prefix: &str) -> figment::Result<Config> {
-        Config::load(config_path, prefix).map_err(|e| e.to_string().into())
+        load_with_defaults("", config_path, prefix)
     }
 
     /// Env prefix is respected — uses figment::Jail for race-free env isolation.
@@ -440,6 +443,17 @@ mod tests {
             super::EMBEDDED_PROJECT_TOML,
             "Config embeds the repo-root ckeletin-project.toml"
         );
+    }
+
+    #[test]
+    fn project_json_default_survives_an_unrelated_file_setting() {
+        Jail::expect_with(|jail| {
+            jail.create_file("config.toml", "log_file_enabled = false")?;
+            let config = load_with_defaults("[defaults]\njson = true", None, TEST_PREFIX)?;
+            assert!(config.json);
+            assert!(!config.log_file_enabled);
+            Ok(())
+        });
     }
 
     #[test]
