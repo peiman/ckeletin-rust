@@ -321,6 +321,16 @@ An update replaces `.ckeletin/` only. It stops when that tree has uncommitted ch
 
 Repeating `just ckeletin-update` for the recorded commit returns `up_to_date` when the framework tree matches. It leaves the lockfile and staged work untouched.
 
+If replacement is interrupted, first confirm the updater has stopped. Save
+the worktree and index, then inspect staged and unstaged changes against
+the pre-update commit. If HEAD is unchanged, restore only the updater's
+changes under `.ckeletin/` and to `Cargo.lock` from that commit in both
+the index and worktree. Preserve unrelated edits and drafts. If HEAD moved,
+inspect the commit before choosing what to retain. Rebuild with
+`cargo build --workspace --locked` and run the previous application before
+retrying. The upstream [consumer tests](https://github.com/peiman/ckeletin/tree/main/acceptance)
+exercise this recovery after checkout.
+
 The framework version and the application release tag are different sequences. `just ckeletin-update v0.3.0` follows an application tag that already exists. It does not look up `.ckeletin/VERSION`.
 
 ---

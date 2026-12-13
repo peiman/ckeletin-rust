@@ -1,9 +1,9 @@
-# Ckeletin Spec v0.14.0 — Rust Conformance Report
+# Ckeletin Spec v0.15.0 — Rust Conformance Report
 
 **Implementation:** ckeletin-rust
-**Spec version:** 0.14.0
-**Report date:** 2026-11-23
-**Total:** 46 requirements — 46 met
+**Spec version:** 0.15.0
+**Report date:** 2026-12-13
+**Total:** 48 requirements — 48 met
 
 This report is reconciled with `conformance-mapping.toml` (the machine-readable
 source of truth) and is validated by `just conform` (`.ckeletin/conform/`),
@@ -91,6 +91,7 @@ continues to refine the spec.
 | CKSPEC-TEST-002 | Minimum coverage threshold | met | `just coverage` enforces 85% (cargo-llvm-cov), **gated by the CI coverage job**. Workspace is ~99.8%; the build-time `.ckeletin/conform` generator is a documented exclusion |
 | CKSPEC-TEST-003 | Dependency injection over mocking | met | Writer injection in `Output`; zero mock crates in `Cargo.lock` |
 | CKSPEC-TEST-004 | Atomic test commits | met | Honor system; git history |
+| CKSPEC-TEST-005 | Exercise the candidate in a generated application | met | Consumer acceptance runs the shared suite against the PR head |
 
 ---
 
@@ -147,6 +148,7 @@ continues to refine the spec.
 | CKSPEC-UPD-002 | One command updates only the framework | met | `just ckeletin-update` replaces `.ckeletin/` only and stops on a local framework difference; `discard_local=true` discards a committed difference; dry-run and check-compatibility; `update_mechanism.rs` |
 | CKSPEC-UPD-003 | Machine-readable update status | met | `just ckeletin-check-update json` and `CKELETIN_UPDATE_RESULT`, including `reason` and `discarded` on a stop |
 | CKSPEC-UPD-004 | Project defaults survive a framework update | met | `[defaults]` in repo-root `ckeletin-project.toml`, embedded by `Config::load`; unknown keys fail; other tables ignored |
+| CKSPEC-UPD-005 | Preserve consumer work and make updates recoverable | met | Update tests cover replay, staged files and rollback. The shared suite stops the updater during checkout and verifies recovery |
 
 ---
 

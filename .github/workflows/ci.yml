@@ -169,6 +169,36 @@ jobs:
         shell: bash
         run: rm -rf -- "$CKELETIN_CI_TEMP"
 
+  consumer:
+    name: Consumer acceptance
+    if: github.repository == 'peiman/ckeletin-rust' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Prepare job temp folder
+        shell: bash
+        run: |
+          set -eu
+          # Recover folders this user abandoned more than six hours ago.
+          # Keep recent folders and never follow links.
+          find "$(dirname "$CKELETIN_CI_TEMP")" -maxdepth 1 -type d -name 'ckeletin-rust-*' \
+            -user "$(id -un)" -mmin +360 -exec rm -rf -- {} +
+          CKELETIN_CI_TEMP=$(mktemp -d "$CKELETIN_CI_TEMP")
+          for name in CKELETIN_CI_TEMP TMPDIR TMP TEMP; do
+            echo "$name=$CKELETIN_CI_TEMP" >> "$GITHUB_ENV"
+          done
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: peiman/ckeletin/.github/actions/consumer@d6f7715235917b6fdef570c54d5b8add0f1671ff
+
+      - name: Remove job temp folder
+        if: always()
+        shell: bash
+        run: rm -rf -- "$CKELETIN_CI_TEMP"
+
   init-smoke:
     name: Scaffold init smoke
     # Upstream-only. This builds a fresh project from `just init` and asserts
@@ -547,4 +577,3 @@ jobs:
         if: always()
         shell: bash
         run: rm -rf -- "$CKELETIN_CI_TEMP"
-
