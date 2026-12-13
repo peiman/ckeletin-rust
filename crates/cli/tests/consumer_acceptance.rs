@@ -19,6 +19,18 @@ fn consumer_job_tests_the_pr_commit_with_a_pinned_runner() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(job.contains("github.event_name == 'pull_request'"));
+    assert!(job.contains("needs: native"));
+    assert!(job.contains("needs.native.result != 'success'"));
+    let native = workflow
+        .split_once("\n  native:\n")
+        .expect("native demo job")
+        .1
+        .split_once("\n  consumer:\n")
+        .unwrap()
+        .0;
+    assert!(native.contains("windows-latest") && native.contains("macos-latest"));
+    assert!(native.contains("suite: native"));
+    assert!(native.contains("ref: ${{ github.event.pull_request.head.sha }}"));
     assert!(job.contains("ref: ${{ github.event.pull_request.head.sha }}"));
     assert!(job.contains("persist-credentials: false"));
     let revision = job
@@ -28,6 +40,7 @@ fn consumer_job_tests_the_pr_commit_with_a_pinned_runner() {
                 .strip_prefix("- uses: peiman/ckeletin/.github/actions/consumer@")
         })
         .expect("shared runner");
+    assert!(native.contains(&format!("actions/consumer@{revision}")));
     assert_eq!(revision.len(), 40);
     assert!(revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
 }

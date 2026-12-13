@@ -761,7 +761,10 @@ fn execute_prepare_and_cleanup(prepare: &str) {
     fs::create_dir(&recent).unwrap();
     fs::create_dir(&target).unwrap();
     fs::write(&file, "keep").unwrap();
+    #[cfg(unix)]
     std::os::unix::fs::symlink(&target, &link).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir(&target, &link).unwrap();
     let touched = Command::new("touch")
         .args(["-t", "202001010000"])
         .arg(&old)
