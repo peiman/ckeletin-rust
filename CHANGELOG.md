@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Framework configuration tests now use explicit defaults. Applications can set JSON output or a log level in `ckeletin-project.toml` without breaking the update check.
+
+- Repeating `just ckeletin-update` for the recorded commit returns `up_to_date` when the framework tree matches. It leaves the lockfile and staged work untouched.
+
 - A failed stdout write or flush fails the command before the audit log records success. Version JSON reports an unknown working tree when the commit is unknown.
 - The reference release checks the complete vendored manifest against the published spec. Local conformance remains offline.
 

@@ -1407,3 +1407,29 @@ fn hardening_update_leaves_unrelated_staged_changes_alone() {
         "mine.txt"
     );
 }
+
+#[test]
+fn repeating_the_same_update_keeps_the_commit_and_the_index() {
+    if !require_just("repeating_the_same_update_keeps_the_commit_and_the_index") {
+        return;
+    }
+    let fix = update_fixture(Some("2.0.0"));
+    let dir = &fix.consumer;
+    let first = run_just(dir, &["ckeletin-update"]);
+    assert!(first.status.success(), "{first:?}");
+    let head = git(dir, &["rev-parse", "HEAD"]);
+    let lock = std::fs::read(dir.join("Cargo.lock")).unwrap();
+    std::fs::write(dir.join("mine.txt"), "staged").unwrap();
+    git(dir, &["add", "mine.txt"]);
+    std::fs::write(dir.join("mine.txt"), "draft").unwrap();
+    let before = git(dir, &["ls-files", "--stage"]);
+    let repeat = run_just(dir, &["ckeletin-update"]);
+    assert!(repeat.status.success(), "{repeat:?}");
+    let result = parse_update_result(&String::from_utf8_lossy(&repeat.stdout));
+    assert_eq!(result["status"], "up_to_date");
+    assert_eq!(result["committed"], false);
+    assert_eq!(git(dir, &["rev-parse", "HEAD"]), head);
+    assert_eq!(git(dir, &["ls-files", "--stage"]), before);
+    assert_eq!(std::fs::read(dir.join("Cargo.lock")).unwrap(), lock);
+    assert_eq!(std::fs::read(dir.join("mine.txt")).unwrap(), b"draft");
+}

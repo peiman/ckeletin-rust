@@ -319,6 +319,8 @@ just ckeletin-update
 
 An update replaces `.ckeletin/` only. It stops when that tree has uncommitted changes, or a committed difference from the recorded version. `just ckeletin-update discard_local=true` discards a committed difference and says so. It does not discard uncommitted work.
 
+Repeating `just ckeletin-update` for the recorded commit returns `up_to_date` when the framework tree matches. It leaves the lockfile and staged work untouched.
+
 The framework version and the application release tag are different sequences. `just ckeletin-update v0.3.0` follows an application tag that already exists. It does not look up `.ckeletin/VERSION`.
 
 ---

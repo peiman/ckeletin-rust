@@ -375,6 +375,15 @@ ckeletin-update version="main" discard_local="false" commit="true":
         git fetch --quiet ckeletin-upstream "$REQ_VERSION"
         CHECKOUT_REF="FETCH_HEAD"
     fi
+    # Only skip an exact replay. A different commit can carry the same VERSION.
+    candidate=$(git rev-parse --verify "${CHECKOUT_REF}^{commit}")
+    if [ -f .ckeletin-imported ] && [ "$(cat .ckeletin-imported)" = "$candidate" ] && \
+        git diff --quiet HEAD "$candidate" -- .ckeletin/; then
+        echo "Framework is already up to date."
+        printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","committed":false,"rolled_back":false,"reason":null,"discarded":false}\n' \
+            "$OLD_VERSION" "$OLD_VERSION"
+        exit 0
+    fi
     note=$(git show "${CHECKOUT_REF}:.ckeletin/UPDATE_NOTE" 2> /dev/null || true)
     if [ -n "$(printf '%s' "$note" | tr -d '[:space:]')" ]; then
         printf '\n%s\n' "$note"
