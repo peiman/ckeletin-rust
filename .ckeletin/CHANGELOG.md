@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- The CI cleanup fixture now uses the native directory symlink API on Windows so scaffold initialization can compile all test targets.
+
 - Framework configuration tests now use explicit defaults. Applications can set JSON output or a log level in `ckeletin-project.toml` without breaking the update check.
 
 - Repeating `just ckeletin-update` for the recorded commit returns `up_to_date` when the framework tree matches. It leaves the lockfile and staged work untouched.
