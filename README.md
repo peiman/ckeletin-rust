@@ -20,7 +20,7 @@
 
 </div>
 
-The version badge is the application release. The framework version a derived project fetches is in `.ckeletin/VERSION`. It is 0.2.41.
+The version badge is the application release. The framework version a derived project fetches is in `.ckeletin/VERSION`. It is 0.2.42.
 
 ---
 
@@ -331,7 +331,7 @@ inspect the commit before choosing what to retain. Rebuild with
 retrying. The upstream [consumer tests](https://github.com/peiman/ckeletin/tree/main/acceptance)
 exercise this recovery after checkout.
 
-The framework version and the application release tag are different sequences. `just ckeletin-update v0.3.0` follows an application tag that already exists. It does not look up `.ckeletin/VERSION`.
+The framework version and the application release tag are different sequences. `just ckeletin-update v0.4.0` follows an application tag that already exists. It does not look up `.ckeletin/VERSION`.
 
 ---
 
