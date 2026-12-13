@@ -180,6 +180,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Prepare job temp folder
+        env:
+          CKELETIN_CI_TEMP: ${{ runner.os == 'Windows' && format('{0}/ckeletin-rust-ci.XXXXXXXX', runner.temp) || env.CKELETIN_CI_TEMP }}
         shell: bash
         run: |
           set -eu
@@ -190,15 +192,6 @@ jobs:
           CKELETIN_CI_TEMP=$(mktemp -d "$CKELETIN_CI_TEMP")
           for name in CKELETIN_CI_TEMP TMPDIR TMP TEMP; do
             echo "$name=$CKELETIN_CI_TEMP" >> "$GITHUB_ENV"
-          done
-
-      - name: Pass native temp paths to Windows tools
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          root=$(cygpath -m "$CKELETIN_CI_TEMP")
-          for name in CKELETIN_CI_TEMP TMPDIR TMP TEMP; do
-            echo "$name=$root" >> "$GITHUB_ENV"
           done
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

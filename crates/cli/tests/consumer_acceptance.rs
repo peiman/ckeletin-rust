@@ -30,6 +30,10 @@ fn consumer_job_tests_the_pr_commit_with_a_pinned_runner() {
         .0;
     assert!(native.contains("windows-latest") && native.contains("macos-latest"));
     assert!(native.contains("suite: native"));
+    // Git Bash remaps /tmp after TMP and TEMP change. Start with a native
+    // path so later steps never resolve the same folder twice.
+    assert!(native.contains("runner.temp"));
+    assert!(!native.contains("cygpath"));
     assert!(native.contains("ref: ${{ github.event.pull_request.head.sha }}"));
     assert!(job.contains("ref: ${{ github.event.pull_request.head.sha }}"));
     assert!(job.contains("persist-credentials: false"));
