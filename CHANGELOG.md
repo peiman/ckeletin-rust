@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
 ### Changed
 
 - Fresh application checks now run on macOS and Windows before the full Linux migration and lifecycle gate.
@@ -15,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`deny.toml` allows the Zlib licence.** Zlib is a permissive, MIT-like licence. ratatui 0.30 depends on foldhash, which is Zlib-licensed, so without it a project that adds a TUI fails `cargo deny`. New projects get this default; an existing project adds `"Zlib"` to its own `deny.toml` when it adds ratatui.
 
-- The README says the version badge is the application release, and names framework 0.2.41. The "built with" credit sits after the project story.
+- The README says the version badge is the application release, and names framework 0.2.42. The "built with" credit sits after the project story.
 
 ### Added
 
@@ -33,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README follows the ckeletin-go shape: a banner, badges, and the same sections. The mark is the ckeletin-go art, recolored rust orange, with GO replaced by RUST. The loose tools are rusty. The background stays transparent.
 
 ### Fixed
+
+- **Framework 0.2.42.** Windows can compile the CI cleanup fixture when initializing a new application.
 
 - Framework configuration tests now use explicit defaults. Applications can set JSON output or a log level in `ckeletin-project.toml` without breaking the update check.
 
@@ -308,6 +312,7 @@ It is not a version in this changelog. The entries below are everything since 0.
 - AGENTS.md universal agent guide
 - CLAUDE.md provider-specific guide
 
-[Unreleased]: https://github.com/peiman/ckeletin-rust/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/peiman/ckeletin-rust/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/peiman/ckeletin-rust/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/peiman/ckeletin-rust/compare/v0.1.0...v0.3.0
 [0.1.0]: https://github.com/peiman/ckeletin-rust/releases/tag/v0.1.0

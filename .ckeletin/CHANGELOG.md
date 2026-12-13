@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.42] - 2026-12-13
+
 ### Fixed
 
 - The CI cleanup fixture now uses the native directory symlink API on Windows so scaffold initialization can compile all test targets.
