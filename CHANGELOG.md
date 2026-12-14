@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Consumer acceptance now tests upgrades from v0.4.0. It verifies that a framework edit committed locally stays protected even if it matches unreleased upstream work, and that restoring the original framework allows the upgrade to proceed.
+
 ## [0.4.0] - 2026-12-13
 
 ### Changed
