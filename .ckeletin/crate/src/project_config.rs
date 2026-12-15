@@ -98,7 +98,7 @@ pub struct LayersConfig {
     #[serde(default)]
     pub infrastructure: Vec<String>,
 
-    /// CLI crate path(s). The only crate allowed to use clap.
+    /// Command crate paths, including a combined CLI on older scaffolds.
     #[serde(default)]
     pub cli: Vec<String>,
 
@@ -263,20 +263,26 @@ pub fn load(workspace_root: &Path) -> Result<LoadOutcome, Box<dyn std::error::Er
 
     // No config file — detect scaffold layout.
     if scaffold_layout_present(workspace_root) {
-        let config = scaffold_defaults();
+        let mut config = scaffold_defaults();
+        if !workspace_root.join("crates/cli/src/root.rs").is_file()
+            && workspace_root.join("crates/commands/src/root.rs").is_file()
+            && workspace_root.join("crates/commands/Cargo.toml").is_file()
+        {
+            config.layers.cli = vec!["crates/commands".to_string()];
+        }
         return Ok(LoadOutcome::ScaffoldDefaults(config));
     }
 
     Ok(LoadOutcome::Absent)
 }
 
-/// True when the scaffold layer crates all exist under `workspace_root`.
+/// The domain manifest identifies the scaffold when settings are absent.
 fn scaffold_layout_present(workspace_root: &Path) -> bool {
     let domain_toml = workspace_root.join(SCAFFOLD_DOMAIN).join("Cargo.toml");
     domain_toml.exists()
 }
 
-/// Build a `ProjectConfig` representing the scaffold's default layout.
+/// Defaults for the original combined CLI. The loader also recognizes split commands.
 pub fn scaffold_defaults() -> ProjectConfig {
     ProjectConfig {
         layers: LayersConfig {
@@ -576,6 +582,23 @@ infrastructure = ["ckeletin"]
         assert_eq!(config.layers.infrastructure, vec![SCAFFOLD_INFRASTRUCTURE]);
         assert_eq!(config.layers.cli, vec![SCAFFOLD_CLI]);
         assert_eq!(config.allowlists.domain, vec!["serde"]);
+    }
+
+    #[test]
+    fn missing_config_recognizes_the_split_command_library() {
+        let ws = make_workspace(&[
+            ("crates/domain/Cargo.toml", "[package]\nname='domain'\n"),
+            ("crates/commands/Cargo.toml", "[package]\nname='commands'\n"),
+            ("crates/commands/src/root.rs", "pub struct Cli;"),
+        ]);
+        assert_eq!(
+            load(ws.path()).unwrap().config().layers.cli,
+            ["crates/commands"]
+        );
+        // A released project may have its own unrelated commands crate.
+        std::fs::create_dir_all(ws.path().join("crates/cli/src")).unwrap();
+        std::fs::write(ws.path().join("crates/cli/src/root.rs"), "pub struct Cli;").unwrap();
+        assert_eq!(load(ws.path()).unwrap().config().layers.cli, [SCAFFOLD_CLI]);
     }
 
     #[test]

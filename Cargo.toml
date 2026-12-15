@@ -22,7 +22,7 @@ debug = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# CLI framework. The reference cli and .ckeletin/catalog-clap depend on it.
+# CLI framework. Only the commands library and .ckeletin/catalog-clap use it.
 # The framework runtime crate (.ckeletin/crate) must not (CKSPEC-ARCH-003).
 clap = { version = "4", features = ["derive", "env", "string"] }
 

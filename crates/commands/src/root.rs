@@ -1,8 +1,10 @@
 use clap::{Parser, Subcommand, ValueEnum};
 
+pub(crate) const APP_NAME: &str = "ckeletin-rust";
+
 /// A production-ready Rust CLI built with ckeletin-rust.
 #[derive(Parser, Debug)]
-#[command(name = "ckeletin-rust", about)]
+#[command(name = APP_NAME, about)]
 pub struct Cli {
     /// Output format: text (human-readable, default) or json (machine-readable).
     /// Explicit --output text overrides config json=true or CKELETIN_JSON=true.

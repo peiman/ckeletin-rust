@@ -28,7 +28,7 @@ The version badge is the application release. The framework version a derived pr
 
 ckeletin-rust is an AI-first Rust CLI framework. The architecture is a Cargo workspace, so a layer that imports the wrong crate does not compile. You get production-ready infrastructure with an updatable framework layer, and your application crates stay yours.
 
-- **The compiler is the architecture check** — domain may depend on serde only. Infrastructure re-exports the framework. Only the CLI crate has clap. A wrong import is a compile error, proved by trybuild
+- **The compiler is the architecture check** — domain may depend on serde only. Infrastructure re-exports the framework. Only the command library and catalog adapter use clap. A wrong import is a compile error, proved by trybuild
 - **Updatable framework** — `.ckeletin/` updates through `just ckeletin-update`. Your crates are not replaced. A local edit under `.ckeletin/` stops the update
 - **Agents read one guide** — `AGENTS.md` is the project guide. `CLAUDE.md` imports it and adds only Claude Code behavior. `just check` is the same gate in a hook and in CI
 - **Ship with confidence** — 85% line coverage, `cargo deny` on the license allow list, and `just check` before every commit
@@ -109,7 +109,8 @@ my-app/
 ├── crates/
 │   ├── domain/             # YOUR logic — serde only
 │   ├── infrastructure/     # re-exports the framework crate
-│   └── cli/                # YOUR commands — clap, domain, infrastructure
+│   ├── commands/           # YOUR handlers and clap definitions
+│   └── cli/                # Binary entry and integration tests
 ├── ckeletin-project.toml   # YOUR defaults and layer allowlists
 ├── Justfile                # YOUR aliases: check, test, build, init
 └── deny.toml               # YOUR license and advisory policy
@@ -186,13 +187,16 @@ cargo run -p cli -- --output json catalog
 
 ## Architecture
 
-Four crates, one direction, checked by Cargo:
+Cargo checks dependencies between the application layers.
 
 - **Domain** — business types. serde only. A framework import does not compile
 - **Infrastructure** — re-exports `.ckeletin/crate`. It does not import domain or clap
-- **CLI** — clap, domain, and infrastructure. Commands stay thin: parse, call domain, render through `Output`
+- **Commands** — the library parses with clap, calls domain logic and renders through `Output`
+- **Entry** — the executable passes its identity to the command library and exits with the returned code
 - **Framework** — `.ckeletin/crate`: config, logging, output, catalog, build identity
 - **Public, optional** — declare `[layers] public` for a shared library. Domain and infrastructure may depend on it. It must not depend on domain, infrastructure, or the CLI
+
+In new projects, add handlers under `crates/commands/src/` and wire them in `lib.rs`. The executable stays in `crates/cli`. Existing projects keep their layout when updating the framework.
 
 Other decisions that travel with the scaffold:
 
@@ -314,7 +318,7 @@ just ckeletin-update
 |--------------------------|-----------------|
 | `crate/` — config, logging, output | `crates/domain` — your types |
 | `Justfile` — `ckeletin-*` recipes | `Justfile` — check, test, build, init |
-| `scripts/` — init and update | `crates/cli` — your commands |
+| `scripts/` — init and update | `crates/commands` — your commands |
 | `VERSION` — framework version | `ckeletin-project.toml` — defaults and allowlists |
 
 An update replaces `.ckeletin/` only. It stops when that tree has uncommitted changes, or a committed difference from the recorded version. `just ckeletin-update discard_local=true` discards a committed difference and says so. It does not discard uncommitted work.

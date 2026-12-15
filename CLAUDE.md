@@ -23,7 +23,7 @@ Run `just check` to verify the project is green. If it's not, fix it before doin
 ## When Adding Code
 
 - Follow the pattern in `crates/domain/src/ping.rs` for domain logic
-- Follow the pattern in `crates/cli/src/ping.rs` for command handlers
+- Follow the pattern in `crates/commands/src/ping.rs` for command handlers
 - Follow the pattern in `crates/cli/tests/cli.rs` for integration tests
 - Add both human and JSON mode tests for every new command
 

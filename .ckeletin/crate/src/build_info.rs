@@ -6,8 +6,8 @@
 //! [`BuildInfo`] type and its rendering. It deliberately does NOT name the
 //! compile-time env vars the values come from — those belong to the adopter, who
 //! both SETS them (in their build script) and READS them (at their call site).
-//! The scaffold's worked example shows both halves un-hidden: `crates/cli/build.rs`
-//! bakes the identity and `crates/cli/src/version.rs` wires it into a [`BuildInfo`].
+//! The scaffold's worked example shows both halves un-hidden: `crates/commands/build.rs`
+//! bakes the identity and `crates/commands/src/version.rs` wires it into a [`BuildInfo`].
 //!
 //! Cross-implementation note: this mirrors ckeletin-go's `--version` provenance
 //! (version + commit + date + dirty). Runtime *staleness* checking — comparing
@@ -59,7 +59,7 @@ impl Serialize for BuildInfo {
 impl BuildInfo {
     /// Construct from already-resolved values. The adopter reads the baked env at
     /// their own call site (so `env!`/`option_env!` resolve in their crate) and
-    /// hands the values here — see `crates/cli/src/version.rs`. This is a
+    /// hands the values here — see `crates/commands/src/version.rs`. This is a
     /// convenience constructor for display-only provenance; it performs NO
     /// validation — honest inputs are the producer's responsibility.
     pub fn new(

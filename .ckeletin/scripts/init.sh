@@ -70,7 +70,11 @@ sedi() {
 
 # 1. Set binary name and replace all ckeletin-rust references in CLI crate
 sedi "s/name = \"ckeletin-rust\"/name = \"$NAME\"/" crates/cli/Cargo.toml
-sedi "s/ckeletin-rust/$NAME/g" crates/cli/src/root.rs
+command_src=crates/cli/src
+if [ ! -f "$command_src/root.rs" ] && [ -f crates/commands/Cargo.toml ]; then
+    command_src=crates/commands/src
+fi
+sedi "s/ckeletin-rust/$NAME/g" "$command_src/root.rs"
 
 # 2. Update workspace metadata
 sedi "s|peiman/ckeletin-rust|peiman/$NAME|g" Cargo.toml

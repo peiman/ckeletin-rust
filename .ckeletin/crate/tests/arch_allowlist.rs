@@ -86,10 +86,10 @@ fn declared_package_names(
 // ── .ckeletin/crate: framework primitives — hardcoded, always enforced ────────
 //
 // The framework crate (ckeletin) provides Output, Config, logging — it MUST NOT
-// pull in clap or other CLI-framework deps (those belong only in cli).
+// pull in clap or other CLI-framework deps (those belong in the command layer).
 // This check is framework-owned and not overrideable by ckeletin-project.toml.
 const FRAMEWORK_FORBIDDEN_DEPS: &[&str] = &[
-    "clap",      // CLI framework — belongs ONLY in crates/cli
+    "clap",      // CLI framework — belongs in the command layer
     "structopt", // older clap wrapper
     "argh",      // another CLI arg parser
     "pico-args", // CLI arg parser
@@ -110,7 +110,7 @@ fn framework_crate_does_not_contain_cli_framework_deps() {
     assert!(
         forbidden_found.is_empty(),
         ".ckeletin/crate/Cargo.toml [dependencies] contains CLI framework dep(s): {:?}\n\
-         The framework crate MUST NOT depend on CLI arg-parsing libraries — those belong only in crates/cli.\n\
+         The framework runtime MUST NOT depend on CLI arg-parsing libraries. Use the command layer.\n\
          To remove: delete the dep from .ckeletin/crate/Cargo.toml.",
         forbidden_found
     );

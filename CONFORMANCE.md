@@ -36,8 +36,8 @@ continues to refine the spec.
 | ID | Title | Status | Enforcement | Violation Test / Evidence |
 |----|-------|--------|-------------|----------------|
 | CKSPEC-ARCH-001 | Four-layer architecture | declared | compile-time | Workspace structure; `crates/domain/tests/violations/domain_imports_infrastructure.rs` |
-| CKSPEC-ARCH-002 | Directed dependencies | declared | compile-time | `domain_imports_infrastructure.rs`, `infra_imports_domain.rs` |
-| CKSPEC-ARCH-003 | CLI framework isolation | declared | compile-time | `domain_imports_clap.rs`, `infra_imports_clap.rs` |
+| CKSPEC-ARCH-002 | Directed dependencies | declared | compile-time | `domain_imports_infrastructure.rs`, `infra_imports_domain.rs`, `entry_boundary.rs` |
+| CKSPEC-ARCH-003 | CLI framework isolation | declared | compile-time | `domain_imports_clap.rs`, `infra_imports_clap.rs`, `entry_boundary.rs` |
 | CKSPEC-ARCH-004 | Business logic isolation | declared | compile-time | `domain_imports_figment.rs`, `domain_imports_tracing.rs` (see note) |
 | CKSPEC-ARCH-005 | Infrastructure independence | declared | compile-time | `infra_imports_domain.rs` |
 | CKSPEC-ARCH-006 | Entry point minimality | declared | honor-system | `crates/cli/src/main.rs` — bootstrap only (see note) |
@@ -47,7 +47,7 @@ continues to refine the spec.
 
 **ARCH-004 note:** the compile-time claim applies to the cross-crate boundary — domain cannot import infrastructure/cli, enforced by Cargo. Intra-crate module isolation within the single `domain` crate is enforced at design level: Rust cannot cheaply compile-time-enforce intra-crate module boundaries. The multi-crate split is the documented upgrade path when domain grows. Routed to spec feedback (Wave 4) for requirement calibration.
 
-**ARCH-006 note (corrected):** `main.rs` is the bootstrap entry — argument parsing, config loading, logging init, and dispatch. Feature logic lives in domain; the entry contains no business logic. Enforcement is `honor-system`, not `compile-time` — the compiler enforces that only cli has a bin target, but cannot enforce that `main.rs` stays minimal; that is a code-review and coverage judgment.
+**ARCH-006 note.** `main.rs` supplies the binary name and environment prefix, calls the command library and exits. The dependency test enforces the crate boundary. Keeping the entry point free of business logic still requires review.
 
 **ARCH-007 note:** file placement is enforced structurally by the Cargo workspace layout — a stray `.rs` file at the workspace root belongs to no crate and is not built — not by a dedicated file-placement linter. Enforcement level is therefore `structural`, not `compile-time`.
 
@@ -157,8 +157,8 @@ continues to refine the spec.
 | Decision | Mechanism | Level | Status | Violation Test | Gap |
 |----------|-----------|-------|--------|----------------|-----|
 | Four-layer architecture | Cargo workspace boundaries | compile-time | Full | 7 trybuild tests | — |
-| Directed dependencies | Cargo.toml dependency graph | compile-time | Full | trybuild tests | — |
-| CLI framework isolation | domain/infra Cargo.toml exclude clap | compile-time | Full | `domain_imports_clap.rs` | — |
+| Directed dependencies | Cargo manifests and metadata | compile-time and tests | Entry, commands, domain and infrastructure | trybuild and `entry_boundary.rs` | — |
+| CLI framework isolation | clap in commands and catalog adapter | compile-time and tests | Entry, domain and infrastructure | trybuild and `entry_boundary.rs` | — |
 | Business logic isolation | domain Cargo.toml excludes infra deps | compile-time | Full | 4 trybuild tests | intra-crate module isolation is design-level only |
 | Infrastructure independence | infra Cargo.toml excludes domain/cli | compile-time | Full | 2 trybuild tests | — |
 | Dependency boundary allowlist | arch_allowlist.rs invariant tests | script | Full | tests assert exact dep sets | Adding a dep requires updating the allowlist |

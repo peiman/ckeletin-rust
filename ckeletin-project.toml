@@ -47,7 +47,8 @@
 [layers]
 domain = ["crates/domain"]
 infrastructure = ["crates/infrastructure"]
-cli = ["crates/cli"]
+# The CLI layer defines commands. Cargo declares the binary entry in crates/cli.
+cli = ["crates/commands"]
 
 # ── Dependency allowlists ─────────────────────────────────────────────────────
 #
