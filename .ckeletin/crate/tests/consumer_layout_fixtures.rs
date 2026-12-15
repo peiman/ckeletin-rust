@@ -964,11 +964,26 @@ public = ["serde"]
     }
     if include_case {
         files.push((
-            "common/tests/violations/public_imports_cli.rs",
-            "use cli::root::Cli;\nfn main() {}\n",
+            ".ckeletin/tests/violations/public_imports_cli.rs",
+            include_str!("../../tests/violations/public_imports_cli.rs"),
         ));
     }
-    make_fixture(&files)
+    let ws = make_fixture(&files);
+    if include_case {
+        install_cli_case(&ws, "chat_cli");
+    }
+    ws
+}
+
+fn install_cli_case(ws: &TempDir, library: &str) {
+    let cases = ws.path().join("common/tests/violations");
+    std::fs::create_dir_all(&cases).unwrap();
+    let source = include_str!("../../tests/violations/public_imports_cli.rs");
+    std::fs::write(
+        cases.join("public_imports_cli.rs"),
+        source.replace("use commands as _;", &format!("use {library} as _;")),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -1007,14 +1022,96 @@ fn public_imports_cli_is_kept_when_cli_has_a_lib() {
                 "chat-cli/Cargo.toml",
                 "[package]\nname = \"chat-cli\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
             ),
-            ("chat-cli/src/lib.rs", "pub mod root { pub struct Cli; }\n"),
+            ("chat-cli/src/lib.rs", "mod root {}\n"),
         ],
         true,
     );
     assert!(
         project_config::vacuous_public_cli_case(ws.path()).is_ok(),
-        "a cli lib can make use cli:: resolve"
+        "Cargo maps the chat-cli package to the chat_cli library"
     );
+    install_cli_case(&ws, "cli");
+    assert!(project_config::vacuous_public_cli_case(ws.path()).is_err());
+    std::fs::write(
+        ws.path()
+            .join("common/tests/violations/public_imports_cli.rs"),
+        "use cli::root::Cli;\nfn main() {}\n",
+    )
+    .unwrap();
+    assert!(project_config::vacuous_public_cli_case(ws.path()).is_err());
+}
+
+#[test]
+fn matching_stale_sources_are_not_evidence_of_a_cli_boundary() {
+    let ws = cli_case_fixture(
+        &[
+            (
+                "chat-cli/Cargo.toml",
+                "[package]\nname = 'commands'\nversion = '0.1.0'\n",
+            ),
+            ("chat-cli/src/lib.rs", "pub fn run() {}\n"),
+        ],
+        true,
+    );
+    for path in [".ckeletin/tests/violations", "common/tests/violations"] {
+        std::fs::write(
+            ws.path().join(path).join("public_imports_cli.rs"),
+            "use cli::root::Cli;\nfn main() {}\n",
+        )
+        .unwrap();
+    }
+    assert!(project_config::vacuous_public_cli_case(ws.path()).is_err());
+}
+
+#[test]
+fn an_extra_public_directory_cannot_hide_a_stale_second_copy() {
+    let ws = cli_case_fixture(
+        &[
+            (
+                "chat-cli/Cargo.toml",
+                "[package]\nname = 'chat-cli'\nversion = '0.1.0'\n",
+            ),
+            ("chat-cli/src/lib.rs", "pub fn run() {}\n"),
+        ],
+        true,
+    );
+    let config = ws.path().join("ckeletin-project.toml");
+    let settings = std::fs::read_to_string(&config).unwrap();
+    let extra = ws.path().join("more");
+    std::fs::create_dir(&extra).unwrap();
+    std::fs::write(extra.join("public_imports_cli.rs"), "use cli::root::Cli;\n").unwrap();
+    for enabled in [true, false] {
+        std::fs::write(
+            &config,
+            format!("{settings}\n[violation_tests]\npublic_dirs = ['more']\nenabled = {enabled}\n"),
+        )
+        .unwrap();
+        let result = project_config::vacuous_public_cli_case(ws.path());
+        if enabled {
+            assert!(result.unwrap_err().contains("more"));
+        } else {
+            assert!(result.is_ok());
+        }
+    }
+}
+
+#[test]
+fn native_only_library_cannot_supply_a_rust_import() {
+    let ws = cli_case_fixture(
+        &[
+            (
+                "chat-cli/Cargo.toml",
+                "[package]\nname = 'chat-cli'\nversion = '0.1.0'\n[lib]\ncrate-type = ['cdylib', 'staticlib']\n",
+            ),
+            ("chat-cli/src/lib.rs", "pub fn run() {}\n"),
+        ],
+        true,
+    );
+    assert!(!project_config::declared_cli_exports_lib(
+        ws.path(),
+        &["chat-cli".into()]
+    ));
+    assert!(project_config::vacuous_public_cli_case(ws.path()).is_err());
 }
 
 #[test]
@@ -1022,9 +1119,15 @@ fn an_explicit_lib_target_keeps_the_cli_case() {
     let ws = cli_case_fixture(
         &[(
             "chat-cli/Cargo.toml",
-            "[package]\nname = \"chat-cli\"\nversion = \"0.1.0\"\nedition = \"2021\"\nautolib = false\n\n[lib]\npath = \"src/cli_lib.rs\"\n",
+            "[package]\nname = \"chat-cli\"\nversion = \"0.1.0\"\nedition = \"2021\"\nautolib = false\n\n[lib]\nname = \"handlers\"\npath = \"src/cli_lib.rs\"\n",
         )],
         true,
     );
+    assert!(project_config::vacuous_public_cli_case(ws.path()).is_err());
+    assert!(project_config::declared_cli_exports_lib(
+        ws.path(),
+        &["chat-cli".into()]
+    ));
+    install_cli_case(&ws, "handlers");
     assert!(project_config::vacuous_public_cli_case(ws.path()).is_ok());
 }

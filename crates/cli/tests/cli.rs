@@ -94,7 +94,10 @@ fn version_command_human_mode() {
         .arg("version")
         .assert()
         .success()
-        .stdout(predicate::str::contains("commit"))
+        .stdout(predicate::str::starts_with(format!(
+            "{}, commit ",
+            env!("CARGO_PKG_VERSION")
+        )))
         .stdout(predicate::str::contains("built"));
 }
 
@@ -109,10 +112,7 @@ fn version_command_json_has_fields() {
         v["command"], "version",
         "envelope command must be \"version\""
     );
-    assert!(
-        v["data"]["version"].is_string(),
-        "data.version must be a string"
-    );
+    assert_eq!(v["data"]["version"], env!("CARGO_PKG_VERSION"));
     assert!(
         v["data"]["commit"].is_string(),
         "data.commit must be a string"
@@ -128,7 +128,7 @@ fn version_command_json_has_fields() {
 #[test]
 fn version_flag_surfaces_build_identity() {
     // `--version` renders BuildInfo::version_line() (the single formatter),
-    // injected at runtime in main::parse_args.
+    // injected at runtime in the command parser.
     cmd()
         .arg("--version")
         .assert()
@@ -144,7 +144,10 @@ fn version_shows_version() {
         .arg("--version")
         .assert()
         .success()
-        .stdout(predicate::str::contains(env!("CARGO_PKG_VERSION")));
+        .stdout(predicate::str::contains(format!(
+            " {}, commit ",
+            env!("CARGO_PKG_VERSION")
+        )));
 }
 
 #[test]

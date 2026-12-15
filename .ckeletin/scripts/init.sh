@@ -79,9 +79,13 @@ sedi "s/ckeletin-rust/$NAME/g" "$command_src/root.rs"
 # 2. Update workspace metadata
 sedi "s|peiman/ckeletin-rust|peiman/$NAME|g" Cargo.toml
 
-# 3. Update env prefix in main.rs (CKELETIN_ → PROJECT_NAME_)
+# 3. Keep the prefix at Config::load so ckeletin-doctor reads the same literal.
 UPPER_NAME=$(echo "$NAME" | tr '[:lower:]-' '[:upper:]_')
-sedi "s/\"CKELETIN_\"/\"${UPPER_NAME}_\"/" crates/cli/src/main.rs
+config_src=crates/cli/src/main.rs
+if [ "$command_src" = crates/commands/src ] && grep -q '"CKELETIN_"' "$command_src/lib.rs"; then
+    config_src="$command_src/lib.rs"
+fi
+sedi "s/\"CKELETIN_\"/\"${UPPER_NAME}_\"/" "$config_src"
 
 # 4. Update ping message to use new name
 sedi "s/ckeletin-rust is alive/$NAME is alive/g" crates/domain/src/ping.rs

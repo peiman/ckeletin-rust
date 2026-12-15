@@ -198,6 +198,8 @@ Cargo checks dependencies between the application layers.
 
 In new projects, add handlers under `crates/commands/src/` and wire them in `lib.rs`. The executable stays in `crates/cli`. Existing projects keep their layout when updating the framework.
 
+If you use the optional `public_imports_cli.rs` test, copy it from `.ckeletin/tests/violations/` and set the import to your command library's Rust name. The compiler should report that the library is missing. A binary-only CLI has no library to import, so omit this test. The dependency allowlist applies in both layouts.
+
 Other decisions that travel with the scaffold:
 
 - **Dependency injection over mocking** — pass a writer. No mock framework

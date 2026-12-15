@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The optional `public_imports_cli.rs` test imports the command library directly. If you have a copy, update it from `.ckeletin/tests/violations/`, use your actual library name in the import and review the new compiler diagnostic. Remove the case for a binary-only CLI. The dependency allowlist still runs independently.
+
+- The initializer sets the environment prefix at the configuration call in the split command library so `ckeletin-doctor` can resolve the audit log path. Combined CLIs still initialize in `main.rs`.
+
 ### Changed
 
 - The initializer and fallback layer discovery recognize the separate command library. Existing projects keep their combined CLI when updating the framework.
