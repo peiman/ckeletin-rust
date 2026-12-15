@@ -134,16 +134,11 @@ fn init_produces_committed_compilable_project() {
         "Found stale 'ckeletin-rust' references after init:\n{stale}"
     );
 
-    // Binary name and env prefix were patched.
+    // The binary name was patched. The doctor checks the prefix below.
     let cli_toml = std::fs::read_to_string(project_dir.join("crates/cli/Cargo.toml")).unwrap();
     assert!(
         cli_toml.contains("name = \"testproject\""),
         "Binary name not set in cli/Cargo.toml"
-    );
-    let main_rs = std::fs::read_to_string(project_dir.join("crates/cli/src/main.rs")).unwrap();
-    assert!(
-        main_rs.contains("\"TESTPROJECT_\""),
-        "Env prefix not patched in main.rs"
     );
 
     // The worked-example `ping` command is KEPT (renamed), matching the
@@ -239,5 +234,44 @@ fn init_produces_committed_compilable_project() {
         "initialized project's test suite failed:\nstdout: {}\nstderr: {}",
         String::from_utf8_lossy(&test.stdout),
         String::from_utf8_lossy(&test.stderr),
+    );
+
+    // A consumer can version its executable independently of the workspace.
+    // Exercise the flag and both renderings of the version command.
+    let independent = cli_toml.replacen(
+        "\nversion.workspace = true",
+        "\nversion = \"1.2.3-testproject\"",
+        1,
+    );
+    assert_ne!(independent, cli_toml);
+    std::fs::write(project_dir.join("crates/cli/Cargo.toml"), independent).unwrap();
+    let versions = Command::new("cargo")
+        .args(["test", "-p", "cli", "--test", "cli"])
+        .current_dir(&project_dir)
+        .output()
+        .unwrap();
+    assert!(
+        versions.status.success(),
+        "independent CLI version failed:\n{}\n{}",
+        String::from_utf8_lossy(&versions.stdout),
+        String::from_utf8_lossy(&versions.stderr),
+    );
+
+    // The doctor must resolve the initialized application's own prefix.
+    let audit = project_dir.join("testproject-audit.log");
+    let resolved = Command::new("python3")
+        .arg(".ckeletin/scripts/audit-log-path.py")
+        .env("TESTPROJECT_LOG_FILE_PATH", &audit)
+        .current_dir(&project_dir)
+        .output()
+        .unwrap();
+    assert!(
+        resolved.status.success(),
+        "{}",
+        String::from_utf8_lossy(&resolved.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(resolved.stdout).unwrap().trim(),
+        audit.to_str().unwrap()
     );
 }

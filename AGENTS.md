@@ -223,9 +223,8 @@ Follow these steps exactly. Every file listed below must be touched — skipping
 > baked at compile time by `crates/commands/build.rs` (one atomic `git describe
 > --dirty`, degrading to `unknown` on any git failure, with a `cargo:warning=`
 > emitted at build time when degrading) and read explicitly via
-> `option_env!` in `version::current()` — the `env!` wiring is deliberately not
-> hidden behind a macro so you can see it. `--version` is wired to the same
-> `BuildInfo::version_line()` formatter in `main::parse_args`. Keep, customize,
+> `option_env!` in `version::current(package_version)`. The command parser uses
+> the same `BuildInfo::version_line()` formatter for `--version`. Keep, customize,
 > or delete it like `ping`.
 
 ## Coding Conventions
@@ -252,6 +251,8 @@ The audit log (CKSPEC-OUT-004) writes to `~/.config/<app>/logs/` by default, usi
 **The guard must outlive error rendering.** The `RunError::PostConfig` variant carries the `LogGuard` so the outer `run()` holds it through `Output::error`, ensuring the shadow-log event for a failing command reaches the audit file before the worker shuts down.
 
 ## Build Identity
+
+The executable passes its own `CARGO_BIN_NAME` and `CARGO_PKG_VERSION` to `commands::run`. The library can have a different version. The flag and the command share one `BuildInfo`. Keep the environment prefix literal at `Config::load` so the initializer and doctor can find it.
 
 `crates/commands/build.rs` bakes `CKELETIN_BUILD_COMMIT` and `CKELETIN_BUILD_DATE` at compile time via `git describe --dirty`. If any git command fails (fresh `git init`, no tags, detached HEAD), the build degrades to `"unknown"` and emits a `cargo:warning=` so the degradation is visible at build time — not silent. A project created with `just init` gets a committed git repository; `build.rs` is re-run after the commit so the first build bakes real identity.
 

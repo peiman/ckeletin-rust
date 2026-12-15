@@ -6,6 +6,7 @@ mod root;
 mod version;
 
 use infrastructure::{
+    build_info::BuildInfo,
     config::Config,
     logging::{self, LogConfig, LogGuard},
     output::{self, Output, OutputMode},
@@ -21,11 +22,12 @@ fn output_mode(json_mode: bool) -> OutputMode {
     }
 }
 
-/// Run the command selected by the process arguments using the binary’s audit name and environment prefix.
-pub fn run(binary: &str, env_prefix: &str) -> i32 {
+/// Use the executable's name and package version for this invocation.
+pub fn run(binary: &str, package_version: &str) -> i32 {
+    let build = version::current(package_version);
     // Parse CLI args first — we need to know the output format
     // before we can route errors correctly.
-    let cli = parse_args();
+    let cli = parse_args(&build);
 
     // Capture the subcommand name BEFORE moving `cli` into run_inner,
     // so the error envelope can identify which subcommand failed
@@ -38,7 +40,7 @@ pub fn run(binary: &str, env_prefix: &str) -> i32 {
     // can reapply the same precedence rules as the inner function.
     let explicit_output = cli.output.clone();
 
-    match run_inner(cli, binary, env_prefix) {
+    match run_inner(cli, binary, &build) {
         Ok((_guard, ())) => {
             // _guard holds the LogGuard for its lifetime here, ensuring the
             // audit worker flushes when run() returns. Success exits 0.
@@ -165,10 +167,10 @@ fn resolve_output_mode(explicit: &Option<root::OutputFormat>, config_json: bool)
 /// output. Keeps `BuildInfo::version_line()` the single formatter (SSOT) while
 /// `--version` surfaces the baked commit/date/dirty. clap's `get_matches()` and
 /// `Error::exit` handle `--version` / `--help` / parse errors by exiting.
-fn parse_args() -> root::Cli {
+fn parse_args(build: &BuildInfo) -> root::Cli {
     use clap::{CommandFactory, FromArgMatches};
     let matches = root::Cli::command()
-        .version(version::current().version_line())
+        .version(build.version_line())
         .get_matches();
     match root::Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,
@@ -200,10 +202,10 @@ fn subcommand_name(command: &root::Commands) -> String {
 /// outer run() can render the error while the audit worker is still alive
 /// (fixing the CKSPEC-OUT-004 gap where error events were dropped because the
 /// guard died before Output::error ran).
-fn run_inner(cli: root::Cli, binary: &str, env_prefix: &str) -> Result<(LogGuard, ()), RunError> {
+fn run_inner(cli: root::Cli, binary: &str, build: &BuildInfo) -> Result<(LogGuard, ()), RunError> {
     // Load configuration (defaults → file → env). On failure, json_mode is
     // unknown (no config yet), so we use CLI-flag-only mode.
-    let config = Config::load(cli.config.as_deref(), env_prefix)
+    let config = Config::load(cli.config.as_deref(), "CKELETIN_")
         .map_err(|e| RunError::PreConfig { error: e })?;
 
     // Determine output mode ONCE (SSOT). Explicit CLI flag wins both directions;
@@ -299,7 +301,7 @@ fn run_inner(cli: root::Cli, binary: &str, env_prefix: &str) -> Result<(LogGuard
     // worker alive through error rendering (CKSPEC-OUT-004 fix).
     let dispatch_result = match cli.command {
         root::Commands::Ping => ping::execute(&output).map_err(|e| Box::new(e) as _),
-        root::Commands::Version => version::execute(&output).map_err(|e| Box::new(e) as _),
+        root::Commands::Version => version::execute(&output, build).map_err(|e| Box::new(e) as _),
         root::Commands::Catalog => catalog::execute(&output).map_err(|e| Box::new(e) as _),
     };
 

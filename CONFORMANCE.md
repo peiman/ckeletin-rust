@@ -47,7 +47,7 @@ continues to refine the spec.
 
 **ARCH-004 note:** the compile-time claim applies to the cross-crate boundary — domain cannot import infrastructure/cli, enforced by Cargo. Intra-crate module isolation within the single `domain` crate is enforced at design level: Rust cannot cheaply compile-time-enforce intra-crate module boundaries. The multi-crate split is the documented upgrade path when domain grows. Routed to spec feedback (Wave 4) for requirement calibration.
 
-**ARCH-006 note.** `main.rs` supplies the binary name and environment prefix, calls the command library and exits. The dependency test enforces the crate boundary. Keeping the entry point free of business logic still requires review.
+**ARCH-006 note.** `main.rs` supplies the binary name and package version, calls the command library and exits. The dependency test enforces the crate boundary. Keeping the entry point free of business logic still requires review.
 
 **ARCH-007 note:** file placement is enforced structurally by the Cargo workspace layout — a stray `.rs` file at the workspace root belongs to no crate and is not built — not by a dedicated file-placement linter. Enforcement level is therefore `structural`, not `compile-time`.
 
@@ -104,7 +104,7 @@ continues to refine the spec.
 | CKSPEC-OUT-003 | Standardized output envelope | declared | script | `Envelope { status, command, data, error }`; `output::tests::envelope_*` |
 | CKSPEC-OUT-004 | Shadow logging | declared | script | Shadow-logs rendered data; audit on by default (`--no-audit` opts out) |
 | CKSPEC-OUT-005 | Output isolation from business logic | declared | linter | `print_stdout = "deny"` + `print_stderr = "deny"` in domain/infra/.ckeletin/crate `[lints.clippy]` (see note) |
-| CKSPEC-OUT-006 | Build identity in version output | declared | script | `version` + `--version` surface version/commit/date/dirty; each degrades to `"unknown"`; `version_command_json_has_fields` in `crates/cli/tests/cli.rs` |
+| CKSPEC-OUT-006 | Build identity in version output | declared | script | `version` and `--version` share the executable's version and Git metadata. `just init-smoke` tests an independently versioned executable. |
 
 **OUT-004:** every `Output` method shadow-logs the rendered data to the audit layer. File audit logging is on by default, active in both human and JSON modes. Tests: `audit_log_written_under_config_home_by_default`, `no_audit_flag_disables_the_log_file`, and `audit_log_content_contains_output_success_event_and_data` in `crates/cli/tests/cli.rs`.
 

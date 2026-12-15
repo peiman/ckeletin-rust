@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The initializer sets the environment prefix at the configuration call in the split command library so `ckeletin-doctor` can resolve the audit log path. Combined CLIs still initialize in `main.rs`.
+
 ### Changed
 
 - The initializer and fallback layer discovery recognize the separate command library. Existing projects keep their combined CLI when updating the framework.

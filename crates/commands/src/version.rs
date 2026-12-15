@@ -20,15 +20,15 @@ fn split_commit_dirty(baked: &str) -> (&str, bool) {
     }
 }
 
-/// The running binary's build identity, from the values `build.rs` baked.
+/// The executable supplies its own package version. This crate bakes the Git metadata.
 ///
 /// `option_env!` (not `env!`) so a binary built WITHOUT the build script still
 /// compiles and renders an honest "unknown" — never a fabricated commit.
-pub fn current() -> BuildInfo {
+pub fn current(package_version: &str) -> BuildInfo {
     let (commit, dirty) =
         split_commit_dirty(option_env!("CKELETIN_BUILD_COMMIT").unwrap_or(UNKNOWN));
     BuildInfo::new(
-        env!("CARGO_PKG_VERSION"),
+        package_version,
         commit,
         option_env!("CKELETIN_BUILD_DATE").unwrap_or(UNKNOWN),
         dirty,
@@ -38,9 +38,9 @@ pub fn current() -> BuildInfo {
 /// Execute the `version` command through the output pipeline.
 ///
 /// `Err(ExitError::new(message, code))` chooses the non-zero process exit.
-pub fn execute(output: &Output) -> Result<(), ExitError> {
+pub fn execute(output: &Output, build: &BuildInfo) -> Result<(), ExitError> {
     let command = crate::command_id(&["version"]);
-    output.success_stdout(&command, &current())?;
+    output.success_stdout(&command, build)?;
     Ok(())
 }
 
@@ -66,7 +66,7 @@ mod tests {
     }
 
     #[test]
-    fn current_reads_cargo_version() {
-        assert_eq!(current().version, env!("CARGO_PKG_VERSION"));
+    fn current_uses_the_executable_version() {
+        assert_eq!(current("1.2.3-example").version, "1.2.3-example");
     }
 }
