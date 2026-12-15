@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Conformance checks every release date, order, category and comparison link. Spec 0.16.0 declarations identify the source rules and leave human review separate. The coverage job measures lines, leaving statement coverage unverified.
+
 ### Changed
 
 - Consumer acceptance now tests upgrades from v0.4.0. It verifies that a framework edit committed locally stays protected even if it matches unreleased upstream work, and that restoring the original framework allows the upgrade to proceed.
