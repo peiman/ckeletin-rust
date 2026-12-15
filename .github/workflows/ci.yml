@@ -198,7 +198,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: peiman/ckeletin/.github/actions/consumer@9640cf2d64e59fdbd1570e832cbf63644f3f1533
+      - uses: peiman/ckeletin/.github/actions/consumer@dcc6dbbfccab5c4c506fa959b7c7b86479c2afcf
         with:
           suite: native
 
@@ -234,7 +234,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: peiman/ckeletin/.github/actions/consumer@9640cf2d64e59fdbd1570e832cbf63644f3f1533
+      - uses: peiman/ckeletin/.github/actions/consumer@dcc6dbbfccab5c4c506fa959b7c7b86479c2afcf
 
       - name: Remove job temp folder
         if: always()
