@@ -274,4 +274,81 @@ fn init_produces_committed_compilable_project() {
         String::from_utf8(resolved.stdout).unwrap().trim(),
         audit.to_str().unwrap()
     );
+
+    check_public_import(&project_dir);
+}
+
+/// Check the exact same source on both sides of the dependency boundary.
+fn check_public_import(project: &std::path::Path) {
+    let public = project.join("crates/shared");
+    let cases = public.join("tests/violations");
+    std::fs::create_dir_all(&cases).unwrap();
+    std::fs::create_dir_all(public.join("src")).unwrap();
+    std::fs::write(public.join("src/lib.rs"), "").unwrap();
+    std::fs::copy(
+        project.join(".ckeletin/tests/violations/public_imports_cli.rs"),
+        cases.join("public_imports_cli.rs"),
+    )
+    .unwrap();
+    let settings = project.join("ckeletin-project.toml");
+    let config = std::fs::read_to_string(&settings).unwrap();
+    std::fs::write(
+        settings,
+        config.replace("\n[layers]\n", "\n[layers]\npublic = [\"crates/shared\"]\n"),
+    )
+    .unwrap();
+    let manifest = public.join("Cargo.toml");
+    let package = r#"[package]
+name = "shared"
+version = "0.1.0"
+edition = "2024"
+[[test]]
+name = "probe"
+path = "tests/violations/public_imports_cli.rs"
+"#;
+    std::fs::write(&manifest, package).unwrap();
+    let cargo = |args: &[&str]| {
+        Command::new("cargo")
+            .args(args)
+            .current_dir(project)
+            .output()
+            .unwrap()
+    };
+    let check = [
+        "check", "--color", "never", "-p", "shared", "--test", "probe",
+    ];
+    let guards = [
+        "test",
+        "-p",
+        "ckeletin",
+        "--test",
+        "arch_allowlist",
+        "--test",
+        "violation_drift_guard",
+    ];
+    let before = cargo(&guards);
+    assert!(before.status.success(), "{before:?}");
+    let denied = cargo(&check);
+    let error = String::from_utf8_lossy(&denied.stderr);
+    assert!(
+        !denied.status.success()
+            && error.contains("error[E0432]")
+            && error.contains("unresolved import `commands`"),
+        "{error}"
+    );
+
+    std::fs::write(
+        manifest,
+        format!("{package}\n[dependencies]\ncommands = {{ path = \"../commands\" }}\n"),
+    )
+    .unwrap();
+    let allowed = cargo(&check);
+    assert!(allowed.status.success(), "{allowed:?}");
+    let violation = cargo(&guards);
+    assert!(
+        !violation.status.success()
+            && String::from_utf8_lossy(&violation.stdout)
+                .contains("private layer crate(s) {\"commands\"}"),
+        "{violation:?}"
+    );
 }

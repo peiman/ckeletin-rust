@@ -1,13 +1,7 @@
-// Violation test for CKSPEC-ARCH-007: a public crate must not import the CLI crate.
-// This file MUST fail to compile. If it compiles, the boundary is broken.
-//
-// Copy it only when a declared cli package has a [lib] target or src/lib.rs.
-// A bin-only cli has nothing to import: Cargo ignores that dependency, so
-// `use cli::` fails whether or not the public crate lists it. Do not
-// compile_fail this file in that project. The allowlist check is the rule.
+// Import only the command library. A private or missing item would fail
+// even if the public crate were allowed to depend on that library.
+// Use the Cargo library name here. Omit this case for a binary-only CLI.
 
-use cli::root::Cli;
+use commands as _;
 
-fn main() {
-    let _ = std::any::type_name::<Cli>();
-}
+fn main() {}

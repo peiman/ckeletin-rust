@@ -369,7 +369,7 @@ fn read_cargo_manifest(path: &Path) -> Result<CargoManifest, String> {
 struct CargoManifest {
     #[serde(default)]
     package: PackageMeta,
-    lib: Option<serde::de::IgnoredAny>,
+    lib: Option<LibraryMeta>,
     #[serde(default)]
     dependencies: BTreeMap<String, DepSpec>,
     #[serde(default, rename = "dev-dependencies")]
@@ -382,7 +382,15 @@ struct CargoManifest {
 
 #[derive(Debug, Deserialize, Default)]
 struct PackageMeta {
+    name: Option<String>,
     autolib: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+struct LibraryMeta {
+    name: Option<String>,
+    #[serde(default, rename = "crate-type")]
+    crate_types: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -421,22 +429,34 @@ struct DetailedDep {
     package: Option<String>,
 }
 
-/// True when the package has a library target. Cargo ignores a path
+/// True when the package has an importable Rust library. Cargo ignores a path
 /// dependency on a package that has none, so a `use` of that crate fails
 /// whether or not the dependency is declared.
 pub fn package_exports_lib(manifest_path: &Path) -> bool {
-    let Ok(manifest) = read_cargo_manifest(manifest_path) else {
-        return false;
-    };
-    if manifest.lib.is_some() {
-        return true;
+    library_name(manifest_path).is_some()
+}
+
+/// Cargo uses the explicit library name or the package name with underscores.
+fn library_name(manifest_path: &Path) -> Option<String> {
+    let manifest = read_cargo_manifest(manifest_path).ok()?;
+    if let Some(lib) = manifest.lib {
+        if !lib.crate_types.is_empty()
+            && !lib
+                .crate_types
+                .iter()
+                .any(|kind| matches!(kind.as_str(), "lib" | "rlib" | "dylib" | "proc-macro"))
+        {
+            return None;
+        }
+        if lib.name.is_some() {
+            return lib.name;
+        }
+    } else if manifest.package.autolib == Some(false)
+        || !manifest_path.parent()?.join("src/lib.rs").is_file()
+    {
+        return None;
     }
-    if manifest.package.autolib == Some(false) {
-        return false;
-    }
-    manifest_path
-        .parent()
-        .is_some_and(|dir| dir.join("src/lib.rs").is_file())
+    manifest.package.name.map(|name| name.replace('-', "_"))
 }
 
 /// True when any declared cli package has a library target.
@@ -446,19 +466,14 @@ pub fn declared_cli_exports_lib(workspace_root: &Path, cli_dirs: &[String]) -> b
         .any(|dir| package_exports_lib(&workspace_root.join(dir).join("Cargo.toml")))
 }
 
-/// `public_imports_cli.rs` cannot fail when no declared cli package has a
-/// library. Cargo drops the dependency, and `use cli::` fails either way.
-/// The copy must not be installed in that case. The allowlist is the check.
+/// A public import case must compile if the forbidden dependency is added.
+/// Compare each copy with the template for an actual command library.
 pub fn vacuous_public_cli_case(workspace_root: &Path) -> Result<(), String> {
     let outcome = load(workspace_root).map_err(|e| e.to_string())?;
     if outcome.should_skip() {
         return Ok(());
     }
     let config = outcome.config();
-    if config.layers.public.is_empty() {
-        return Ok(());
-    }
-
     let mut copies = Vec::new();
     for public_dir in &config.layers.public {
         let path = workspace_root
@@ -478,21 +493,48 @@ pub fn vacuous_public_cli_case(workspace_root: &Path) -> Result<(), String> {
         return Ok(());
     }
 
-    if declared_cli_exports_lib(workspace_root, &config.layers.cli) {
+    let imports: Vec<_> = config
+        .layers
+        .cli
+        .iter()
+        .filter_map(|dir| library_name(&workspace_root.join(dir).join("Cargo.toml")))
+        .map(|name| format!("use {name} as _;"))
+        .collect();
+    if imports.is_empty() {
+        return Err(format!(
+            "{} has no lib target to import. Remove public_imports_cli.rs and its compile_fail case. The public allowlist still checks dependencies.",
+            copies[0].display()
+        ));
+    }
+    if !config.violation_tests.enabled {
         return Ok(());
     }
-
-    let listed = copies
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
-    Err(format!(
-        "public_imports_cli.rs cannot fail when the cli crate has no lib target ({listed}). \
-         Cargo ignores a dependency on a bin-only package, so `use cli::` fails either way. \
-         Remove the file and do not compile_fail it. The public allowlist rejects cli, domain, \
-         and infrastructure in dependencies, dev-dependencies, and build-dependencies."
-    ))
+    let template = workspace_root.join(".ckeletin/tests/violations/public_imports_cli.rs");
+    let source = std::fs::read_to_string(&template)
+        .map_err(|e| format!("cannot read {}: {e}", template.display()))?;
+    const IMPORT: &str = "use commands as _;";
+    if !source.lines().any(|line| line == IMPORT) {
+        return Err(format!(
+            "{} is missing the command library import",
+            template.display()
+        ));
+    }
+    for path in copies {
+        let actual = std::fs::read_to_string(&path)
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        if !imports
+            .iter()
+            .any(|import| actual == source.replace(IMPORT, import))
+        {
+            return Err(format!(
+                "{} must match {} with a command library import ({}). Refresh the compile_fail diagnostic after checking it.",
+                path.display(),
+                template.display(),
+                imports.join(" or ")
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Resolve a layer's Cargo.toml paths given crate directory paths.

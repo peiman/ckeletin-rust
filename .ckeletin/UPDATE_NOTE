@@ -12,10 +12,10 @@ Framework 0.2.35 added `LogConfig.file_best_effort`. If you construct `LogConfig
 
 The failure report added in 0.2.36 (the compiler or test diagnostic in `CKELETIN_UPDATE_RESULT`, and the handoff to `ckeletin-update-continue`) runs on updates that start from 0.2.36. The update that installs 0.2.36 still uses the recipe you already have. This note is what that update can show before it compiles.
 
-Framework 0.2.37 checks a public crate's dev-dependencies and build-dependencies, including the same tables under `[target]`. A `package = "domain"` rename counts as domain. `[allowlists] public` is still only the normal dependencies. If the cli crate has no library, remove `public_imports_cli` and do not compile_fail it. Copy that file only when a declared cli package has a `[lib]` target or `src/lib.rs`.
+Framework 0.2.37 checks a public crate's dev-dependencies and build-dependencies, including the same tables under `[target]`. A `package = "domain"` rename counts as domain. `[allowlists] public` is still only the normal dependencies.
 
 Framework 0.2.38 makes `just ckeletin-doctor` read `LOG_FILE_PATH` and `LOG_LOCATION` with the prefix from your `Config::load` call. The prefix is the second argument, and every call must pass the same string literal (`Config::load(cli.config.as_deref(), "APP_")`). No project file needs an edit when the call already looks like that.
 
-Framework 0.2.39: if the cli crate has no library, remove `public_imports_cli` and do not copy it back when a drift message says the vendored file changed. That file is not a case for a bin-only cli. Copy it only when a declared cli package has a `[lib]` target or `src/lib.rs`.
+If you use `public_imports_cli.rs`, refresh your copy from `.ckeletin/tests/violations/`. Use the Rust library name from `[lib].name` or the package name with hyphens changed to underscores in `use commands as _;`. Check that the compiler reports the missing library before updating the expected diagnostic. For a CLI with no importable Rust library, remove this file and its compile_fail case. The public dependency allowlist still applies.
 
 Framework 0.2.40: a command can choose the non-zero exit for an error envelope. Return `ckeletin::output::ExitError::new(message, code)` from the handler and exit with `ckeletin::output::exit_code_of`. Code 0 on an error is 1. `command_id(program, words)` is the envelope command path without the program name. No project file needs an edit. The reference `run` already returns that code.

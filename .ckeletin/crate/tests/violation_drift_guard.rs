@@ -3,7 +3,7 @@
 #![allow(clippy::print_stderr)]
 //! Drift guard: vendored violation test files in `.ckeletin/tests/violations/`
 //! must be byte-identical to their active project copies under the declared
-//! domain/infrastructure crate test directories.
+//! layer test directories. The public CLI case uses the declared library name.
 //!
 //! **Why:** the vendored copies are the canonical versions that propagate to
 //! consumer repos via `just ckeletin-update`. The project copies are what the
@@ -68,11 +68,6 @@ fn violation_file_pairs(
         dirs.push(root.join(extra));
     }
 
-    // A bin-only cli cannot fail `public_imports_cli`. Leave that file out of
-    // the pairs so the drift message does not say to copy it back. Removal
-    // is the repair, and it is reported by `vacuous_public_cli_case`.
-    let cli_has_lib = project_config::declared_cli_exports_lib(root, &config.layers.cli);
-
     // Public layer dirs. Absent when the project declares no public crates.
     for public_dir in &config.layers.public {
         dirs.push(root.join(public_dir).join("tests/violations"));
@@ -89,7 +84,8 @@ fn violation_file_pairs(
                 continue;
             }
             let file_name = entry.file_name();
-            if !cli_has_lib && file_name == "public_imports_cli.rs" {
+            // The dedicated guard compares every copy with its library name.
+            if file_name == "public_imports_cli.rs" {
                 continue;
             }
             // Find the project copy in any of the declared dirs.
@@ -107,7 +103,7 @@ fn violation_file_pairs(
 }
 
 #[test]
-fn public_imports_cli_is_not_a_case_when_cli_has_no_lib() {
+fn public_imports_cli_matches_a_declared_library() {
     let root = workspace_root();
     project_config::vacuous_public_cli_case(&root).unwrap_or_else(|e| panic!("{e}"));
 }
@@ -260,7 +256,11 @@ fn public_cli_drift_root(cli_lib: bool) -> tempfile::TempDir {
     let vendored = root.join(".ckeletin/tests/violations");
     std::fs::create_dir_all(&vendored).unwrap();
     std::fs::write(vendored.join("public_imports_domain.rs"), b"domain").unwrap();
-    std::fs::write(vendored.join("public_imports_cli.rs"), b"vendored-cli").unwrap();
+    std::fs::write(
+        vendored.join("public_imports_cli.rs"),
+        include_str!("../../tests/violations/public_imports_cli.rs"),
+    )
+    .unwrap();
     let project = root.join("crates/common/tests/violations");
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(project.join("public_imports_domain.rs"), b"domain").unwrap();
@@ -320,13 +320,13 @@ fn public_imports_cli_is_not_paired_when_cli_has_no_lib() {
 }
 
 #[test]
-fn public_imports_cli_is_paired_when_cli_has_a_lib() {
+fn public_imports_cli_detects_drift_with_a_library() {
     let tmp = public_cli_drift_root(true);
-    let pairs = violation_file_pairs(tmp.path(), &public_cli_config());
-    assert!(
-        pairs
-            .iter()
-            .any(|(_, path)| path.ends_with("public_imports_cli.rs")),
-        "a cli library keeps the case under the drift guard: {pairs:?}"
-    );
+    std::fs::write(
+        tmp.path().join("ckeletin-project.toml"),
+        toml::to_string(&public_cli_config()).unwrap(),
+    )
+    .unwrap();
+    let message = project_config::vacuous_public_cli_case(tmp.path()).unwrap_err();
+    assert!(message.contains("use cli as _;"), "{message}");
 }
