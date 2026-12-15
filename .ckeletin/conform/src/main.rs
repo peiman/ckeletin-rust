@@ -1,3 +1,5 @@
+mod changelog;
+
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::process::Command;
@@ -12,6 +14,7 @@ const CONFORMANCE_MD: &str = "CONFORMANCE.md";
 
 #[derive(Deserialize)]
 struct SpecManifest {
+    content_sha256: String,
     spec_version: String,
     requirements: Vec<SpecRequirement>,
 }
@@ -58,6 +61,7 @@ struct Report {
 #[derive(Serialize)]
 struct Summary {
     total: usize,
+    #[serde(rename = "declared")]
     met: usize,
     partial: usize,
     deferred: usize,
@@ -100,7 +104,7 @@ struct ViolationTestResult {
 /// the latest requirements from the spec repo and rewrite the vendored copy, so
 /// a maintainer can review the diff and reconcile conformance-mapping.toml
 /// deliberately — turning a spec bump into an intentional, reviewed commit.
-fn load_spec_requirements(refresh: bool, json_mode: bool) -> (Vec<String>, String) {
+fn load_spec_requirements(refresh: bool, json_mode: bool) -> (Vec<String>, String, String) {
     if refresh {
         match fetch_upstream() {
             Ok((manifest, body)) => {
@@ -119,7 +123,7 @@ fn load_spec_requirements(refresh: bool, json_mode: bool) -> (Vec<String>, Strin
                     );
                 }
                 let ids = manifest.requirements.iter().map(|r| r.id.clone()).collect();
-                (ids, manifest.spec_version)
+                (ids, manifest.spec_version, manifest.content_sha256)
             }
             Err(fetch_err) => {
                 let msg = format!(
@@ -143,7 +147,7 @@ fn load_spec_requirements(refresh: bool, json_mode: bool) -> (Vec<String>, Strin
         match load_vendored() {
             Ok(manifest) => {
                 let ids = manifest.requirements.iter().map(|r| r.id.clone()).collect();
-                (ids, manifest.spec_version)
+                (ids, manifest.spec_version, manifest.content_sha256)
             }
             Err(vendor_err) => {
                 let msg = format!(
@@ -227,7 +231,7 @@ fn lacks_enforcement_proof(req: &RequirementMapping) -> bool {
 /// violation_evidence. Returns true when a met claim has none (which fails the
 /// conform gate so an unanchored claim can't be published).
 fn lacks_anchor(req: &RequirementMapping) -> bool {
-    req.status == "met"
+    req.status == "declared"
         && req.checks.is_empty()
         && req.violation_tests.is_empty()
         && req
@@ -368,6 +372,8 @@ fn split_anchor(anchor: &str) -> (&str, Option<&str>) {
 
 #[derive(Serialize)]
 struct PublishedReport {
+    scope: &'static str,
+    spec_sha256: String,
     implementation: String,
     requirements: BTreeMap<String, PublishedRequirement>,
     spec_version: String,
@@ -387,27 +393,23 @@ struct PublishedRequirement {
 #[derive(Serialize)]
 struct PublishedSummary {
     deferred: usize,
+    #[serde(rename = "declared")]
     met: usize,
     partial: usize,
-    /// True only when every requirement is explicitly met, i.e. the
-    /// mapping *claims* full conformance. This reflects declared STATUS only,
-    /// not runtime check results: the report is projected before the mapped
-    /// checks run, so `conform` itself is what gates a green tree (it exits
-    /// non-zero on a failed check or an unanchored `met`). The report is only
-    /// committed via `just conform-report`, which a maintainer runs on a tree
-    /// that already passes `just conform`. Field name mirrors ckeletin-go's
-    /// report schema.
-    passed: bool,
     total: usize,
 }
 
 /// Project the conformance mapping into the deterministic published report.
-fn project_report(mapping: &Mapping, implementation: String) -> PublishedReport {
+fn project_report(
+    mapping: &Mapping,
+    implementation: String,
+    spec_sha256: String,
+) -> PublishedReport {
     let mut requirements = BTreeMap::new();
     let (mut met, mut partial, mut deferred) = (0usize, 0usize, 0usize);
     for (id, r) in &mapping.requirements {
         match r.status.as_str() {
-            "met" => met += 1,
+            "declared" => met += 1,
             "partial" => partial += 1,
             "deferred" => deferred += 1,
             _ => {}
@@ -425,6 +427,8 @@ fn project_report(mapping: &Mapping, implementation: String) -> PublishedReport 
         );
     }
     PublishedReport {
+        scope: "declarations",
+        spec_sha256,
         implementation,
         requirements,
         spec_version: mapping.spec_version.clone(),
@@ -432,7 +436,6 @@ fn project_report(mapping: &Mapping, implementation: String) -> PublishedReport 
             deferred,
             met,
             partial,
-            passed: met > 0 && met == mapping.requirements.len(),
             total: mapping.requirements.len(),
         },
     }
@@ -540,7 +543,7 @@ fn main() {
     };
 
     // ── Load requirement IDs from spec (replaces hardcoded list) ──
-    let (expected_ids, spec_version) = load_spec_requirements(refresh, json_mode);
+    let (expected_ids, spec_version, spec_digest) = load_spec_requirements(refresh, json_mode);
 
     // ── Spec version comparison (SSOT) ─────────────────────────
     // The mapping and the vendored requirements.json MUST target the same spec
@@ -730,7 +733,14 @@ fn main() {
     }
 
     // ── ENF-010: Published report (write, or sync-check vs mapping) ──
-    let published = project_report(&mapping, detect_implementation_name());
+    if let Err(message) = std::fs::read_to_string("CHANGELOG.md")
+        .map_err(|e| e.to_string())
+        .and_then(|text| changelog::validate(&text))
+    {
+        eprintln!("CHANGELOG.md: {message}");
+        std::process::exit(1);
+    }
+    let published = project_report(&mapping, detect_implementation_name(), spec_digest);
     let generated =
         serde_json::to_string_pretty(&published).expect("serialize published report") + "\n";
     if write_report {
@@ -765,17 +775,16 @@ fn main() {
         std::process::exit(1);
     }
 
-    // A synchronized report can describe a failing implementation. Apply the
-    // same verdict as the published report before running the mapped commands.
-    if !published.summary.passed {
+    // A synchronized mapping can still contain an unresolved requirement.
+    if published.summary.total == 0 || published.summary.met != published.summary.total {
         let unmet = published
             .requirements
             .iter()
-            .filter(|(_, req)| req.status != "met")
+            .filter(|(_, req)| req.status != "declared")
             .map(|(id, req)| format!("{id} ({})", req.status))
             .collect::<Vec<_>>()
             .join(", ");
-        let message = format!("conformance requires every requirement to be met: {unmet}");
+        let message = format!("expected declarations for every requirement: {unmet}");
         if json_mode {
             println!(
                 "{}",
@@ -837,6 +846,7 @@ fn main() {
 
         // ENF-006: claims above honor-system need proof (violation_tests or violation_evidence)
         if lacks_enforcement_proof(req) {
+            failed_checks += 1;
             feedback.push(format!(
                 "{req_id}: claims {} but has no violation test or evidence",
                 req.enforcement_level
@@ -844,7 +854,7 @@ fn main() {
         }
 
         match req.status.as_str() {
-            "met" => met += 1,
+            "declared" => met += 1,
             "partial" => partial += 1,
             "deferred" => deferred += 1,
             _ => {}
@@ -891,7 +901,7 @@ fn main() {
         println!("── Results ──────────────────────────────────────────");
         println!();
         println!("  Requirements:  {} total", report.summary.total);
-        println!("  Met:           {}", report.summary.met);
+        println!("  Declared:      {}", report.summary.met);
         if report.summary.partial > 0 {
             println!("  Partial:       {}", report.summary.partial);
         }
@@ -918,7 +928,7 @@ fn main() {
         }
 
         println!(
-            "PASSED — {}/{} requirements met, {} deferred.",
+            "PASSED — {}/{} declarations checked, {} deferred. Review and execution evidence are separate.",
             report.summary.met, report.summary.total, report.summary.deferred
         );
         if !report.feedback.is_empty() {
@@ -1086,13 +1096,13 @@ mod tests {
     #[test]
     fn anchored_met_passes() {
         let by_evidence = RequirementMapping {
-            status: "met".to_string(),
+            status: "declared".to_string(),
             violation_evidence: Some("analysis-with-evidence".to_string()),
             ..Default::default()
         };
         assert!(!lacks_anchor(&by_evidence));
         let by_check = RequirementMapping {
-            status: "met".to_string(),
+            status: "declared".to_string(),
             checks: vec!["test -f X".to_string()],
             ..Default::default()
         };
@@ -1102,13 +1112,13 @@ mod tests {
     #[test]
     fn unanchored_met_is_rejected() {
         let bare = RequirementMapping {
-            status: "met".to_string(),
+            status: "declared".to_string(),
             ..Default::default()
         };
         assert!(lacks_anchor(&bare));
         // blank/whitespace violation_evidence is not an anchor
         let blank = RequirementMapping {
-            status: "met".to_string(),
+            status: "declared".to_string(),
             violation_evidence: Some("  ".to_string()),
             ..Default::default()
         };
@@ -1132,7 +1142,7 @@ mod tests {
         mapping.insert(
             "CKSPEC-TEST-999".to_string(),
             RequirementMapping {
-                status: "met".to_string(),
+                status: "declared".to_string(),
                 evidence: "crates/domain/tests/nonexistent_fixture.rs".to_string(),
                 violation_evidence: Some(
                     "Structural: see crates/domain/tests/nonexistent_fixture.rs".to_string(),
@@ -1159,7 +1169,7 @@ mod tests {
         mapping.insert(
             "CKSPEC-TEST-998".to_string(),
             RequirementMapping {
-                status: "met".to_string(),
+                status: "declared".to_string(),
                 evidence: "Cargo.toml".to_string(), // no slash, not picked as anchor
                 checks: vec!["test -f Cargo.toml".to_string()],
                 ..Default::default()
@@ -1178,7 +1188,7 @@ mod tests {
         mapping.insert(
             "CKSPEC-TEST-997".to_string(),
             RequirementMapping {
-                status: "met".to_string(),
+                status: "declared".to_string(),
                 violation_tests: vec![
                     "crates/domain/tests/violations/dangling_does_not_exist.rs".to_string(),
                 ],
@@ -1223,7 +1233,7 @@ mod tests {
         mapping.insert(
             "CKSPEC-TEST-996".to_string(),
             RequirementMapping {
-                status: "met".to_string(),
+                status: "declared".to_string(),
                 evidence: anchor,
                 checks: vec![format!("test -f {path_str}")],
                 ..Default::default()
@@ -1255,7 +1265,7 @@ mod tests {
         mapping.insert(
             "CKSPEC-TEST-995".to_string(),
             RequirementMapping {
-                status: "met".to_string(),
+                status: "declared".to_string(),
                 evidence: anchor,
                 checks: vec![format!("test -f {path_str}")],
                 ..Default::default()
@@ -1304,8 +1314,8 @@ mod tests {
     // ── ENF-010: deterministic published report ─────────────────
 
     #[test]
-    fn hardening_only_met_passes_the_published_gate() {
-        for status in ["met", "not-met", "partial", "deferred", "typo"] {
+    fn only_declarations_satisfy_mapping_gate() {
+        for status in ["declared", "met", "not-met", "partial", "deferred", "typo"] {
             let item = RequirementMapping {
                 status: status.to_owned(),
                 ..Default::default()
@@ -1315,11 +1325,44 @@ mod tests {
                 requirements: BTreeMap::from([("CKSPEC-OUT-002".into(), item)]),
             };
             assert_eq!(
-                project_report(&mapping, "impl".into()).summary.passed,
-                status == "met",
+                project_report(&mapping, "impl".into(), "d".repeat(64))
+                    .summary
+                    .met
+                    == 1,
+                status == "declared",
                 "{status}"
             );
         }
+    }
+
+    #[test]
+    fn static_report_cannot_certify_execution() {
+        let mapping = Mapping {
+            spec_version: "0.16.0".into(),
+            requirements: BTreeMap::from([(
+                "test".into(),
+                RequirementMapping {
+                    status: "declared".into(),
+                    ..Default::default()
+                },
+            )]),
+        };
+        let doc =
+            serde_json::to_value(project_report(&mapping, "impl".into(), "d".repeat(64))).unwrap();
+        assert_eq!(doc["spec_sha256"], "d".repeat(64));
+        assert_eq!(doc["scope"], "declarations");
+        assert!(doc["summary"].get("passed").is_none());
+        assert_eq!(
+            doc["summary"]["declared"],
+            doc["requirements"].as_object().unwrap().len()
+        );
+        assert!(
+            doc["requirements"]
+                .as_object()
+                .unwrap()
+                .values()
+                .all(|r| r["status"] == "declared")
+        );
     }
 
     #[test]
@@ -1328,7 +1371,7 @@ mod tests {
         reqs.insert(
             "CKSPEC-ZZZ-002".to_string(),
             RequirementMapping {
-                status: "met".to_string(),
+                status: "declared".to_string(),
                 enforcement_level: "script".to_string(),
                 checks: vec!["c".to_string()],
                 ..Default::default()
@@ -1337,7 +1380,7 @@ mod tests {
         reqs.insert(
             "CKSPEC-AAA-001".to_string(),
             RequirementMapping {
-                status: "met".to_string(),
+                status: "declared".to_string(),
                 violation_evidence: Some("e".to_string()),
                 ..Default::default()
             },
@@ -1346,8 +1389,12 @@ mod tests {
             spec_version: "9.9.9".to_string(),
             requirements: reqs,
         };
-        let a = serde_json::to_string_pretty(&project_report(&m, "impl".to_string())).unwrap();
-        let b = serde_json::to_string_pretty(&project_report(&m, "impl".to_string())).unwrap();
+        let a =
+            serde_json::to_string_pretty(&project_report(&m, "impl".to_string(), "d".repeat(64)))
+                .unwrap();
+        let b =
+            serde_json::to_string_pretty(&project_report(&m, "impl".to_string(), "d".repeat(64)))
+                .unwrap();
         assert_eq!(a, b, "projection must be deterministic");
         assert!(
             a.find("CKSPEC-AAA-001").unwrap() < a.find("CKSPEC-ZZZ-002").unwrap(),
@@ -1369,7 +1416,7 @@ mod tests {
         reqs.insert(
             "X".to_string(),
             RequirementMapping {
-                status: "met".to_string(),
+                status: "declared".to_string(),
                 violation_evidence: Some("e".to_string()),
                 ..Default::default()
             },
@@ -1379,8 +1426,9 @@ mod tests {
             requirements: reqs,
         };
         let generated =
-            serde_json::to_string_pretty(&project_report(&m, "impl".to_string())).unwrap();
-        let drifted = generated.replace("\"met\"", "\"partial\"");
+            serde_json::to_string_pretty(&project_report(&m, "impl".to_string(), "d".repeat(64)))
+                .unwrap();
+        let drifted = generated.replace("\"declared\"", "\"partial\"");
         assert_ne!(
             generated, drifted,
             "a drifted committed report must differ from the regenerated one"

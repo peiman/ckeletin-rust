@@ -1,9 +1,9 @@
-# Ckeletin Spec v0.15.0 — Rust Conformance Report
+# Ckeletin Spec v0.16.0 — Rust Conformance Report
 
 **Implementation:** ckeletin-rust
-**Spec version:** 0.15.0
-**Report date:** 2026-12-13
-**Total:** 48 requirements — 48 met
+**Spec version:** 0.16.0
+**Report date:** 2026-12-15
+**Total:** 48 requirements mapped. Execution and human review are recorded separately.
 
 This report is reconciled with `conformance-mapping.toml` (the machine-readable
 source of truth) and is validated by `just conform` (`.ckeletin/conform/`),
@@ -31,17 +31,17 @@ continues to refine the spec.
 
 ---
 
-## Architecture (7/7 met)
+## Architecture
 
 | ID | Title | Status | Enforcement | Violation Test / Evidence |
 |----|-------|--------|-------------|----------------|
-| CKSPEC-ARCH-001 | Four-layer architecture | met | compile-time | Workspace structure; `crates/domain/tests/violations/domain_imports_infrastructure.rs` |
-| CKSPEC-ARCH-002 | Directed dependencies | met | compile-time | `domain_imports_infrastructure.rs`, `infra_imports_domain.rs` |
-| CKSPEC-ARCH-003 | CLI framework isolation | met | compile-time | `domain_imports_clap.rs`, `infra_imports_clap.rs` |
-| CKSPEC-ARCH-004 | Business logic isolation | met | compile-time | `domain_imports_figment.rs`, `domain_imports_tracing.rs` (see note) |
-| CKSPEC-ARCH-005 | Infrastructure independence | met | compile-time | `infra_imports_domain.rs` |
-| CKSPEC-ARCH-006 | Entry point minimality | met | honor-system | `crates/cli/src/main.rs` — bootstrap only (see note) |
-| CKSPEC-ARCH-007 | Package location enforcement | met | structural | Structural (see note) |
+| CKSPEC-ARCH-001 | Four-layer architecture | declared | compile-time | Workspace structure; `crates/domain/tests/violations/domain_imports_infrastructure.rs` |
+| CKSPEC-ARCH-002 | Directed dependencies | declared | compile-time | `domain_imports_infrastructure.rs`, `infra_imports_domain.rs` |
+| CKSPEC-ARCH-003 | CLI framework isolation | declared | compile-time | `domain_imports_clap.rs`, `infra_imports_clap.rs` |
+| CKSPEC-ARCH-004 | Business logic isolation | declared | compile-time | `domain_imports_figment.rs`, `domain_imports_tracing.rs` (see note) |
+| CKSPEC-ARCH-005 | Infrastructure independence | declared | compile-time | `infra_imports_domain.rs` |
+| CKSPEC-ARCH-006 | Entry point minimality | declared | honor-system | `crates/cli/src/main.rs` — bootstrap only (see note) |
+| CKSPEC-ARCH-007 | Package location enforcement | declared | structural | Structural (see note) |
 
 **Evidence:** `crates/domain/Cargo.toml` lists only `serde`. `crates/infrastructure/Cargo.toml` has no domain or cli dependency. Writing `use clap::Parser` in domain → compiler error E0432. Seven trybuild compile-fail tests (five domain + two infra) verify the boundaries on every `cargo test`. Dependency allowlist invariant tests in `.ckeletin/crate/tests/arch_allowlist.rs` make adding a forbidden dep a loud CI failure.
 
@@ -53,29 +53,29 @@ continues to refine the spec.
 
 ---
 
-## Enforcement (11/11 met)
+## Enforcement
 
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
-| CKSPEC-ENF-001 | Automated enforcement required | met | lefthook pre-commit (fmt, clippy), cargo-deny, CI via `just check` |
-| CKSPEC-ENF-002 | Enforcement ladder | met | compile-time (architecture), linter (OUT-005), CI (coverage, conform, init-smoke) |
-| CKSPEC-ENF-003 | Document enforcement gaps | met | This report + the audit table below document all gaps |
-| CKSPEC-ENF-004 | Enforcement audit table | met | See audit table below; reconciled with `conformance-mapping.toml` |
-| CKSPEC-ENF-005 | Conformance mapping completeness | met | `just conform` is hermetic by default; checks both directions (spec IDs not in mapping, AND mapping IDs not in spec) |
-| CKSPEC-ENF-006 | Violation tests for enforcement claims | met | 7 trybuild violation tests; `just conform` verifies each declared violation-test file exists and flags unproven above-honor claims |
-| CKSPEC-ENF-007 | Automatic feedback signals | met | `just conform` emits feedback signals in its report summary (`feedback_signals`) |
-| CKSPEC-ENF-008 | Anchored conformance evidence | met | `just conform` **exits non-zero** on any `met` requirement with no check, violation test, or written `violation_evidence`; unit tests `anchored_met_passes` / `unanchored_met_is_rejected` |
-| CKSPEC-ENF-009 | Conformance gate on release | met | `.github/workflows/release.yml` gates `publish` on the `conform` job (`needs:`); scheduled `spec-drift.yml` watches the live spec |
-| CKSPEC-ENF-010 | Published machine-readable conformance report | met | Deterministic `conformance-report.json` projected from the mapping; `just conform` sync-checks it (fails on drift); unit tests `report_projection_is_deterministic` / `sync_check_detects_drift` |
-| CKSPEC-ENF-011 | Tooling robustness to nested checkouts | met | Bounded scanners (no recursive walk) cannot descend into nested checkouts; `scaffold_scan::collect_scan_targets` is a fixed collector and conform does no tree walk — immune by construction |
+| CKSPEC-ENF-001 | Automated enforcement required | declared | lefthook pre-commit (fmt, clippy), cargo-deny, CI via `just check` |
+| CKSPEC-ENF-002 | Enforcement ladder | declared | compile-time (architecture), linter (OUT-005), CI (coverage, conform, init-smoke) |
+| CKSPEC-ENF-003 | Document enforcement gaps | declared | This report + the audit table below document all gaps |
+| CKSPEC-ENF-004 | Enforcement audit table | declared | See audit table below; reconciled with `conformance-mapping.toml` |
+| CKSPEC-ENF-005 | Conformance mapping completeness | declared | `just conform` is hermetic by default; checks both directions (spec IDs not in mapping, AND mapping IDs not in spec) |
+| CKSPEC-ENF-006 | Violation tests for enforcement claims | declared | 7 trybuild violation tests; `just conform` verifies each declared violation-test file exists and flags unproven above-honor claims |
+| CKSPEC-ENF-007 | Automatic feedback signals | declared | `just conform` emits feedback signals in its report summary (`feedback_signals`) |
+| CKSPEC-ENF-008 | Anchored conformance evidence | declared | `just conform` **exits non-zero** on any declaration with no check, violation test, or written `violation_evidence`; unit tests `anchored_met_passes` / `unanchored_met_is_rejected` |
+| CKSPEC-ENF-009 | Conformance gate on release | declared | `.github/workflows/release.yml` gates `publish` on the `conform` job (`needs:`); scheduled `spec-drift.yml` watches the live spec |
+| CKSPEC-ENF-010 | Published machine-readable conformance report | declared | Deterministic `conformance-report.json` projected from the mapping; `just conform` sync-checks it (fails on drift); unit tests `report_projection_is_deterministic` / `sync_check_detects_drift` |
+| CKSPEC-ENF-011 | Tooling robustness to nested checkouts | declared | Bounded scanners (no recursive walk) cannot descend into nested checkouts; `scaffold_scan::collect_scan_targets` is a fixed collector and conform does no tree walk — immune by construction |
 
 **Generator:** `just conform` runs the `ckeletin-conform` crate (`.ckeletin/conform/`). It loads the committed `conformance/requirements.json` snapshot (hermetic — no network; `--refresh` re-fetches from the spec repo), checks both completeness directions (ENF-005), enforces the anchoring gate (ENF-008), validates dangling evidence anchors (file paths and test symbols), sync-checks the published report (ENF-010), checks CONFORMANCE.md header version/count, runs each mapped check with failure output surfaced, verifies declared violation-test files exist (ENF-006), and emits feedback signals (ENF-007). Gated by the CI `conform` job.
 
 **ENF-005 (bidirectional, corrected):** the generator now checks BOTH directions: spec IDs absent from the mapping (unmapped requirements) AND mapping IDs not in the spec (stale/invented IDs that inflate totals). Both directions fail the gate. Evidence text corrected from "live, with vendored fallback" to the accurate "hermetic by default, `--refresh` for deliberate update."
 
-**ENF-006 proof:** every above-honor-system claim now carries proof, so `just conform` reports **0 feedback signals**.
+**ENF-006** requires a violation test or a written explanation for enforcement claims above the honor system. Existence alone does not establish that the check exercises the requirement.
 
-**ENF-008 anchoring:** every `met` requirement must be anchored to verifiable evidence — at least one of an automated check, a violation test, or written `violation_evidence`. The generator refuses to publish a `met` that has no backing.
+**ENF-008** requires evidence for each declaration. The family assessment reports which obligations have independently verified results and which need review.
 
 **ENF-009 release gate (updated):** `release.yml` is tag-triggered (`v*`); its `publish` job declares `needs: conform`. A new step asserts the pushed tag (`vX.Y.Z`) equals the cli package's `CARGO_PKG_VERSION` — preventing the historical incident where `v0.2.0` was cut from package version `0.1.0`. Tag-namespace note: future ckeletin framework pins may use a `ckeletin-v*` prefix to distinguish from binary release tags.
 
@@ -83,28 +83,28 @@ continues to refine the spec.
 
 ---
 
-## Testing (4/4 met)
+## Testing
 
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
-| CKSPEC-TEST-001 | Test-driven development | met | Honor system; git history shows test+impl atomicity |
-| CKSPEC-TEST-002 | Minimum coverage threshold | met | `just coverage` enforces 85% (cargo-llvm-cov), **gated by the CI coverage job**. Workspace is ~99.8%; the build-time `.ckeletin/conform` generator is a documented exclusion |
-| CKSPEC-TEST-003 | Dependency injection over mocking | met | Writer injection in `Output`; zero mock crates in `Cargo.lock` |
-| CKSPEC-TEST-004 | Atomic test commits | met | Honor system; git history |
-| CKSPEC-TEST-005 | Exercise the candidate in a generated application | met | Consumer acceptance runs the shared suite against the PR head |
+| CKSPEC-TEST-001 | Test-driven development | declared | Honor system; git history shows test+impl atomicity |
+| CKSPEC-TEST-002 | Minimum coverage threshold | declared | `just coverage` enforces 85% (cargo-llvm-cov), **gated by the CI coverage job**. Line coverage leaves statement coverage unverified.  the build-time `.ckeletin/conform` generator is a documented exclusion |
+| CKSPEC-TEST-003 | Dependency injection over mocking | declared | Writer injection in `Output`; zero mock crates in `Cargo.lock` |
+| CKSPEC-TEST-004 | Atomic test commits | declared | Honor system; git history |
+| CKSPEC-TEST-005 | Exercise the candidate in a generated application | declared | Consumer acceptance runs the shared suite against the PR head |
 
 ---
 
-## Output (6/6 met)
+## Output
 
 | ID | Title | Status | Enforcement | Evidence |
 |----|-------|--------|-------------|----------|
-| CKSPEC-OUT-001 | Three-stream output separation | met | script | stdout (data), stderr (status via tracing), file (audit) |
-| CKSPEC-OUT-002 | Machine-readable output mode | met | script | `--output json`; `crates/cli/tests/cli.rs` verifies the JSON envelope on stdout |
-| CKSPEC-OUT-003 | Standardized output envelope | met | script | `Envelope { status, command, data, error }`; `output::tests::envelope_*` |
-| CKSPEC-OUT-004 | Shadow logging | met | script | Shadow-logs rendered data; audit on by default (`--no-audit` opts out) |
-| CKSPEC-OUT-005 | Output isolation from business logic | met | linter | `print_stdout = "deny"` + `print_stderr = "deny"` in domain/infra/.ckeletin/crate `[lints.clippy]` (see note) |
-| CKSPEC-OUT-006 | Build identity in version output | met | script | `version` + `--version` surface version/commit/date/dirty; each degrades to `"unknown"`; `version_command_json_has_fields` in `crates/cli/tests/cli.rs` |
+| CKSPEC-OUT-001 | Three-stream output separation | declared | script | stdout (data), stderr (status via tracing), file (audit) |
+| CKSPEC-OUT-002 | Machine-readable output mode | declared | script | `--output json`; `crates/cli/tests/cli.rs` verifies the JSON envelope on stdout |
+| CKSPEC-OUT-003 | Standardized output envelope | declared | script | `Envelope { status, command, data, error }`; `output::tests::envelope_*` |
+| CKSPEC-OUT-004 | Shadow logging | declared | script | Shadow-logs rendered data; audit on by default (`--no-audit` opts out) |
+| CKSPEC-OUT-005 | Output isolation from business logic | declared | linter | `print_stdout = "deny"` + `print_stderr = "deny"` in domain/infra/.ckeletin/crate `[lints.clippy]` (see note) |
+| CKSPEC-OUT-006 | Build identity in version output | declared | script | `version` + `--version` surface version/commit/date/dirty; each degrades to `"unknown"`; `version_command_json_has_fields` in `crates/cli/tests/cli.rs` |
 
 **OUT-004:** every `Output` method shadow-logs the rendered data to the audit layer. File audit logging is on by default, active in both human and JSON modes. Tests: `audit_log_written_under_config_home_by_default`, `no_audit_flag_disables_the_log_file`, and `audit_log_content_contains_output_success_event_and_data` in `crates/cli/tests/cli.rs`.
 
@@ -112,43 +112,43 @@ continues to refine the spec.
 
 ---
 
-## Agent Readiness (7/7 met)
+## Agent Readiness
 
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
-| CKSPEC-AGENT-001 | Universal agent guide | met | `AGENTS.md` |
-| CKSPEC-AGENT-002 | No provider-specific content in universal guide | met | `AGENTS.md` is provider-neutral |
-| CKSPEC-AGENT-003 | Provider-specific guides follow provider guidance | met | `CLAUDE.md` references `AGENTS.md` |
-| CKSPEC-AGENT-004 | Agent guide completeness | met | Covers purpose, architecture, commands, conventions, testing, troubleshooting |
-| CKSPEC-AGENT-005 | CLI as the agent interface | met | `--output json` machine-readable mode; no protocol layer required |
-| CKSPEC-AGENT-006 | Machine-readable command catalog | met | `catalog` command emits the cross-impl schema via the OUT-002 envelope, derived from the clap command tree |
-| CKSPEC-AGENT-007 | Scaffold artifact ownership boundary | met | `init.sh` strips upstream-only evidence/prose at scaffold time, keeps `.ckeletin/` + `ckeletin-project.toml`, and keeps upstream-only-applicability artifacts inert (slug-guarded conform recipes, `github.repository`-gated spec-drift); asserted by `init_smoke` |
+| CKSPEC-AGENT-001 | Universal agent guide | declared | `AGENTS.md` |
+| CKSPEC-AGENT-002 | No provider-specific content in universal guide | declared | `AGENTS.md` is provider-neutral |
+| CKSPEC-AGENT-003 | Provider-specific guides follow provider guidance | declared | `CLAUDE.md` references `AGENTS.md` |
+| CKSPEC-AGENT-004 | Agent guide completeness | declared | Covers purpose, architecture, commands, conventions, testing, troubleshooting |
+| CKSPEC-AGENT-005 | CLI as the agent interface | declared | `--output json` machine-readable mode; no protocol layer required |
+| CKSPEC-AGENT-006 | Machine-readable command catalog | declared | `catalog` command emits the cross-impl schema via the OUT-002 envelope, derived from the clap command tree |
+| CKSPEC-AGENT-007 | Scaffold artifact ownership boundary | declared | `init.sh` strips upstream-only evidence/prose at scaffold time, keeps `.ckeletin/` + `ckeletin-project.toml`, and keeps upstream-only-applicability artifacts inert (slug-guarded conform recipes, `github.repository`-gated spec-drift); asserted by `init_smoke` |
 
 ---
 
-## Changelog (7/7 met)
+## Changelog
 
 | ID | Title | Status |
 |----|-------|--------|
-| CKSPEC-CL-001 | CHANGELOG.md in repository root | met |
-| CKSPEC-CL-002 | Keep a Changelog format | met |
-| CKSPEC-CL-003 | ISO 8601 dates | met |
-| CKSPEC-CL-004 | Semantic Versioning | met |
-| CKSPEC-CL-005 | Unreleased section | met |
-| CKSPEC-CL-006 | Human-curated, not auto-generated | met |
-| CKSPEC-CL-007 | Version comparison links | met |
+| CKSPEC-CL-001 | CHANGELOG.md in repository root | declared |
+| CKSPEC-CL-002 | Keep a Changelog format | declared |
+| CKSPEC-CL-003 | ISO 8601 dates | declared |
+| CKSPEC-CL-004 | Semantic Versioning | declared |
+| CKSPEC-CL-005 | Unreleased section | declared |
+| CKSPEC-CL-006 | Human review before release | declared |
+| CKSPEC-CL-007 | Version comparison links | declared |
 
 ---
 
-## Framework Updates (4/4 met)
+## Framework Updates
 
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
-| CKSPEC-UPD-001 | Notice when a newer framework version exists | met | `ckeletin-health` runs `check-framework-update.sh`; semver of `.ckeletin/VERSION`; non-fatal; off in CI; `framework_update_notice.rs` |
-| CKSPEC-UPD-002 | One command updates only the framework | met | `just ckeletin-update` replaces `.ckeletin/` only and stops on a local framework difference; `discard_local=true` discards a committed difference; dry-run and check-compatibility; `update_mechanism.rs` |
-| CKSPEC-UPD-003 | Machine-readable update status | met | `just ckeletin-check-update json` and `CKELETIN_UPDATE_RESULT`, including `reason` and `discarded` on a stop |
-| CKSPEC-UPD-004 | Project defaults survive a framework update | met | `[defaults]` in repo-root `ckeletin-project.toml`, embedded by `Config::load`; unknown keys fail; other tables ignored |
-| CKSPEC-UPD-005 | Preserve consumer work and make updates recoverable | met | Update tests cover replay, staged files and rollback. The shared suite stops the updater during checkout and verifies recovery |
+| CKSPEC-UPD-001 | Notice when a newer framework version exists | declared | `ckeletin-health` runs `check-framework-update.sh`; semver of `.ckeletin/VERSION`; non-fatal; off in CI; `framework_update_notice.rs` |
+| CKSPEC-UPD-002 | One command updates only the framework | declared | `just ckeletin-update` replaces `.ckeletin/` only and stops on a local framework difference; `discard_local=true` discards a committed difference; dry-run and check-compatibility; `update_mechanism.rs` |
+| CKSPEC-UPD-003 | Machine-readable update status | declared | `just ckeletin-check-update json` and `CKELETIN_UPDATE_RESULT`, including `reason` and `discarded` on a stop |
+| CKSPEC-UPD-004 | Project defaults survive a framework update | declared | `[defaults]` in repo-root `ckeletin-project.toml`, embedded by `Config::load`; unknown keys fail; other tables ignored |
+| CKSPEC-UPD-005 | Preserve consumer work and make updates recoverable | declared | Update tests cover replay, staged files and rollback. The shared suite stops the updater during checkout and verifies recovery |
 
 ---
 
@@ -173,8 +173,8 @@ continues to refine the spec.
 | Conformance completeness (rev) | `just conform` fail-on-extra | CI (script) | Full | `find_extra_*` in conform | — |
 | Dangling evidence anchors | `just conform` file/symbol check | CI (script) | Full | `dangling_anchor_*` in conform | — |
 | CONFORMANCE.md header sync | `just conform` version+count check | CI (script) | Full | `conformance_md_header_parse_*` in conform | — |
-| Conformance violation proof | `just conform` checks test files | CI (script) | Full | `lacks_proof_*` in conform | All claims carry tests or CI-gated evidence (0 feedback signals) |
-| Anchored evidence | `just conform` fail-on-unanchored-met | CI (script) | Full | `anchored_met_passes`, `unanchored_met_is_rejected` | — |
+| Conformance violation proof | `just conform` checks test files | CI (script) | Full | `lacks_proof_*` in conform | Checks references and written evidence only |
+| Anchored evidence | `just conform` checks declaration anchors | CI (script) | Full | `anchored_met_passes`, `unanchored_met_is_rejected` | — |
 | Conformance gate on release | `release.yml` publish `needs: conform` | CI | Full | — | — |
 | Tag/version reconciliation | `release.yml` tag == CARGO_PKG_VERSION | CI | Full | — | — |
 | Spec freshness vs. latest | scheduled `spec-drift.yml` opens an issue | CI (scheduled) | Full | — | Detects drift; reconciling it is a human action |
@@ -200,6 +200,6 @@ continues to refine the spec.
 
 5. **Hermetic conform + a drift watcher beats live-fetch — a deliberate divergence.** ckeletin-go's `conform` live-fetches the spec, so its gate verifies against the latest spec but breaks when the network or the spec repo is down. ckeletin-rust instead gates against a *committed* `conformance/requirements.json` snapshot (reproducible, offline, deterministic) and pairs it with a scheduled `spec-drift.yml` that watches the live spec and files an issue when it advances. Both are defensible; the divergence is recorded here.
 
-6. **A green report is only worth its anchors (ENF-008).** A conformance report is a trust artifact; "met" is worthless if it can be asserted without backing. The anchoring gate makes the generator refuse to publish a `met` that has no check, no violation test, and no written evidence — so the cost of a false "met" is a red build, not a silent lie (Principle 1 mechanized).
+6. **Declarations and results have different evidence.** The generator checks the mapping and its anchors. A claim of verification requires an observation at the assessed revision. Human review of a final changelog may accept the draft unchanged.
 
 7. **Evidence anchors must be live, not cited-and-forgotten.** Wave 2 found a stale anchor: OUT-004 cited `audit_log_written_by_default`, a test that no longer exists (it was renamed). The dangling anchor gate now catches this class automatically: every file-path anchor in the mapping must exist on disk, and `file.rs::fn_name` anchors must have the named symbol present in the file.

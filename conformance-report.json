@@ -1,4 +1,6 @@
 {
+  "scope": "declarations",
+  "spec_sha256": "d1defcd690f3265ac6a600e5582a99fd45e9a337160cbae99e0054e6047a6b9a",
   "implementation": "ckeletin-rust",
   "requirements": {
     "CKSPEC-AGENT-001": {
@@ -7,7 +9,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "AGENTS.md exists with required sections.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "The `test -f AGENTS.md` check is run by `just conform` (CI conform job); a missing AGENTS.md fails the check and conform exits non-zero.",
       "violation_tests": []
     },
@@ -15,7 +17,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "AGENTS.md reviewed — no provider-specific content.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Analysis: AGENTS.md carries no Claude/Gemini/Copilot-specific instructions (provider rules live in CLAUDE.md). A grep can't distinguish a provider *reference* (e.g. 'see CLAUDE.md') from a provider *instruction*, so the absence is verified at review. Artifact: AGENTS.md.",
       "violation_tests": []
     },
@@ -25,7 +27,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "CLAUDE.md exists, references AGENTS.md.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "The `test -f CLAUDE.md` check is run by `just conform` (CI conform job); a missing CLAUDE.md fails the check and conform exits non-zero.",
       "violation_tests": []
     },
@@ -33,7 +35,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "AGENTS.md covers: purpose, architecture, commands, conventions, testing, troubleshooting.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Analysis: AGENTS.md covers purpose, architecture, commands, conventions, testing, and troubleshooting. 'Sufficient for common tasks without other docs' is a sufficiency judgment a check can't make; verified at review. Artifact: AGENTS.md section structure.",
       "violation_tests": []
     },
@@ -43,7 +45,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "--output json flag provides machine-readable output. No protocol layer required.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "crates/cli/tests/cli.rs JSON-mode tests exercise the --output json agent interface end to end; a regression fails them in CI (`just check`).",
       "violation_tests": []
     },
@@ -53,7 +55,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "A `catalog` command emits the cross-impl catalog schema via the OUT-002 envelope, derived from the clap command tree (Cli::command()). Schema types in the framework crate (ckeletin::catalog, re-exported via infrastructure). The clap walk lives in .ckeletin/catalog-clap and crates/cli/src/catalog.rs calls it.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "The catalog is derived from the SAME clap Command tree the parser uses, so it cannot drift from the command set (anti-drift is structural). crates/cli/tests/cli.rs catalog_* tests assert the emitted catalog is a valid OUT-002 success envelope that lists every subcommand (incl. catalog itself) with global flags carrying takes_value; framework unit tests in .ckeletin/crate/src/catalog.rs cover serialization. A regression fails them in CI (`just check`).",
       "violation_tests": []
     },
@@ -63,7 +65,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "init (.ckeletin/scripts/init.sh) strips upstream-only artifacts at scaffold time — generated conformance evidence (CONFORMANCE.md, conformance-mapping.toml, conformance-report.json, conformance/) and upstream-only prose (docs/, code-review-*, consumer-feedback-*, dogfooding-feedback-*) — while keeping framework-owned .ckeletin/ and consumer-owned ckeletin-project.toml. Framework-owned-but-upstream-only artifacts are kept INERT rather than stripped: the conform recipes exit 0 with a subject announce when the upstream slug is absent from Cargo.toml, and spec-drift.yml is gated on `github.repository == 'peiman/ckeletin-rust'`.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/scripts/init.sh (the strip step) and .ckeletin/crate/tests/init_smoke.rs, which asserts after init that the upstream-only artifacts are absent and .ckeletin/ + ckeletin-project.toml are retained; a regression fails the init-smoke CI job.",
       "violation_tests": []
     },
@@ -73,7 +75,7 @@
       ],
       "enforcement_level": "compile-time",
       "evidence": "Cargo workspace members: crates/domain, crates/infrastructure, crates/cli, plus framework crates .ckeletin/crate, .ckeletin/conform, and .ckeletin/catalog-clap",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Structural: crates/domain/Cargo.toml has no dep on infrastructure/cli. crates/infrastructure/Cargo.toml has no dep on domain/cli. Import violations tested via trybuild: crates/domain/tests/violations/domain_imports_infrastructure.rs",
       "violation_tests": []
     },
@@ -83,7 +85,7 @@
       ],
       "enforcement_level": "compile-time",
       "evidence": "Domain Cargo.toml has no infrastructure/cli deps. Infra has no domain/cli deps.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "crates/domain/tests/violations/domain_imports_infrastructure.rs"
@@ -95,7 +97,7 @@
       ],
       "enforcement_level": "compile-time",
       "evidence": "Only crates/cli/Cargo.toml lists clap. Domain and infrastructure cannot import it.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "crates/domain/tests/violations/domain_imports_clap.rs",
@@ -108,7 +110,7 @@
       ],
       "enforcement_level": "compile-time",
       "evidence": "Domain crate depends only on serde. No cross-domain, infra, or framework imports.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "crates/domain/tests/violations/domain_imports_figment.rs",
@@ -121,7 +123,7 @@
       ],
       "enforcement_level": "compile-time",
       "evidence": "Infrastructure Cargo.toml has no domain or cli dependency.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         "crates/infrastructure/tests/violations/infra_imports_domain.rs"
@@ -131,7 +133,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "crates/cli/src/main.rs is the bootstrap entry — arg parsing, config loading, logging init, and dispatch. Feature logic lives in domain; the entry contains no business logic.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Structural: only crates/cli/Cargo.toml has [[bin]] target. Domain and infrastructure crates are library-only. Entry-point minimality is a structural/design property — the compiler enforces that only cli has a bin target, but cannot enforce that main.rs stays minimal (that's a code-review / coverage judgment). Hence enforcement_level=honor-system for the minimality claim — the compiler structurally enforces that only cli has a bin target, but main.rs minimality rests on review.",
       "violation_tests": []
     },
@@ -141,7 +143,7 @@
       ],
       "enforcement_level": "structural",
       "evidence": "All source lives in designated crate directories; no source files at the workspace root. Enforced structurally by the Cargo workspace layout (a stray root .rs file belongs to no crate and is not built) rather than by a dedicated file-placement linter — hence enforcement_level=structural: the layout itself makes a stray root file un-built, so the architecture enforces placement (not a type error, not a linter).",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Structural: crates/cli/Cargo.toml has the only [[bin]] target. crates/domain and crates/infrastructure are library-only. No source files at workspace root.",
       "violation_tests": []
     },
@@ -151,71 +153,83 @@
       ],
       "enforcement_level": "script",
       "evidence": "CHANGELOG.md exists at root.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "The `test -f CHANGELOG.md` check is run by `just conform` (CI conform job); a missing CHANGELOG.md fails the check and conform exits non-zero.",
       "violation_tests": []
     },
     "CKSPEC-CL-002": {
-      "checks": [],
-      "enforcement_level": "honor-system",
-      "evidence": "CHANGELOG.md follows Keep a Changelog format.",
-      "status": "met",
-      "violation_evidence": "Analysis: CHANGELOG.md uses Keep a Changelog categories (Added/Changed/Deprecated/Removed/Fixed/Security), reverse-chronological order, and version+date headings. Strict format conformance is review-verified — no structural linter is wired. Artifact: CHANGELOG.md.",
-      "violation_tests": []
+      "checks": [
+        "cargo test -p ckeletin-conform changelog::tests::checks_every_release"
+      ],
+      "enforcement_level": "test",
+      "evidence": "Check release order and categories. The conformance command reads CHANGELOG.md.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        ".ckeletin/conform/src/changelog.rs"
+      ]
     },
     "CKSPEC-CL-003": {
       "checks": [
-        "grep -qE ' - [0-9]{4}-[0-9]{2}-[0-9]{2}' CHANGELOG.md"
+        "cargo test -p ckeletin-conform changelog::tests::checks_every_release"
       ],
-      "enforcement_level": "honor-system",
-      "evidence": "All dates use YYYY-MM-DD format.",
-      "status": "met",
-      "violation_evidence": "The check requires an ISO-8601 (YYYY-MM-DD) dated version heading in CHANGELOG.md; a regional date format would not match.",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Validate every calendar date. The conformance command reads CHANGELOG.md.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        ".ckeletin/conform/src/changelog.rs"
+      ]
     },
     "CKSPEC-CL-004": {
       "checks": [
-        "grep -qi 'semantic versioning' CHANGELOG.md"
+        "cargo test -p ckeletin-conform changelog::tests::checks_every_release"
       ],
-      "enforcement_level": "honor-system",
-      "evidence": "Cargo.toml version field. CHANGELOG states SemVer adherence.",
-      "status": "met",
-      "violation_evidence": "The check requires the SemVer-adherence statement in CHANGELOG.md; the version lives in Cargo.toml (workspace.package.version).",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Check the SemVer statement and heading syntax. Choosing the increment needs review. The conformance command reads CHANGELOG.md.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        ".ckeletin/conform/src/changelog.rs"
+      ]
     },
     "CKSPEC-CL-005": {
       "checks": [
-        "grep -qF '[Unreleased]' CHANGELOG.md"
+        "cargo test -p ckeletin-conform changelog::tests::checks_every_release"
       ],
-      "enforcement_level": "honor-system",
-      "evidence": "[Unreleased] section at top of CHANGELOG.md.",
-      "status": "met",
-      "violation_evidence": "The check fails if the [Unreleased] section is removed from CHANGELOG.md.",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Require one leading Unreleased heading. The conformance command reads CHANGELOG.md.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        ".ckeletin/conform/src/changelog.rs"
+      ]
     },
     "CKSPEC-CL-006": {
       "checks": [],
       "enforcement_level": "honor-system",
-      "evidence": "Changelog entries hand-written.",
-      "status": "met",
-      "violation_evidence": "Analysis: entries are hand-written prose describing features (not a git-log dump) — an editorial property no check can confirm. Artifact: CHANGELOG.md entries.",
+      "evidence": "A human must review the final CHANGELOG.md and may approve it unchanged.",
+      "status": "declared",
+      "violation_evidence": "Formatting checks on CHANGELOG.md cannot establish editorial review. A review record must identify the text reviewed.",
       "violation_tests": []
     },
     "CKSPEC-CL-007": {
       "checks": [
-        "grep -qE 'compare/v' CHANGELOG.md"
+        "cargo test -p ckeletin-conform changelog::tests::checks_every_release"
       ],
-      "enforcement_level": "honor-system",
-      "evidence": "Reference-style links at bottom of CHANGELOG.md.",
-      "status": "met",
-      "violation_evidence": "The check requires a reference-style version-comparison link (…/compare/v…) in CHANGELOG.md.",
-      "violation_tests": []
+      "enforcement_level": "test",
+      "evidence": "Require per-version comparison links. The conformance command reads CHANGELOG.md.",
+      "status": "declared",
+      "violation_evidence": null,
+      "violation_tests": [
+        ".ckeletin/conform/src/changelog.rs"
+      ]
     },
     "CKSPEC-ENF-001": {
       "checks": [],
       "enforcement_level": "ci",
       "evidence": "lefthook pre-commit (fmt, clippy), cargo-deny, CI via just check",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "lefthook.yml pre-commit hooks (fmt, clippy, conventional commits) and .github/workflows/ci.yml gating `just check` are tooling that wraps the codebase from outside; a violating commit is rejected pre-commit or fails CI.",
       "violation_tests": []
     },
@@ -223,7 +237,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "6 compile-time, 5 pre-commit/CI, 3 honor-system. See enforcement audit table.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Analysis: the ladder (compile-time > linter > script > CI > honor) is realized across the repo and documented in CONFORMANCE.md's enforcement audit table (which mechanism enforces which rule). Whether the strongest feasible mechanism was chosen per rule is a design judgment, not a runtime check. Artifact: CONFORMANCE.md 'Enforcement Audit Table'.",
       "violation_tests": []
     },
@@ -231,7 +245,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "CONFORMANCE.md enforcement audit table documents all gaps.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Analysis: CONFORMANCE.md's audit table + the documented ENF-007 feedback signals enumerate every honor-system/partial gap and why. Whether a gap was *omitted* cannot be machine-checked (you'd need to know the gap exists), so completeness is review-verified. Artifact: CONFORMANCE.md.",
       "violation_tests": []
     },
@@ -239,7 +253,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "CONFORMANCE.md contains enforcement audit table.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Analysis: CONFORMANCE.md maintains the living audit table (decision -> mechanism -> level -> status -> gap), reconciled with conformance-mapping.toml. Table completeness is a review judgment no check can make. Artifact: CONFORMANCE.md 'Enforcement Audit Table' section.",
       "violation_tests": []
     },
@@ -247,7 +261,7 @@
       "checks": [],
       "enforcement_level": "script",
       "evidence": "The conformance generator (.ckeletin/conform/src/main.rs, run by `just conform`) is hermetic by default: it reads ONLY the committed conformance/requirements.json snapshot (no network, no file writes). `--refresh` (`just conform-refresh`) fetches the latest spec from upstream and rewrites the snapshot for deliberate, reviewed reconciliation. The generator exits non-zero on any unmapped requirement AND on any mapping entry whose ID is not in the spec (stale/invented IDs inflate totals). Both directions are checked before reporting.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Unit tests find_unmapped_flags_a_requirement_missing_from_the_mapping and find_extra_flags_a_mapping_entry_not_in_the_spec in .ckeletin/conform/src/main.rs prove both completeness directions; conform exits non-zero (CI conform job).",
       "violation_tests": []
     },
@@ -257,7 +271,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "7 trybuild violation tests back the compile-time claims. `just conform` verifies each declared violation_test file exists and emits an ENF-007 feedback signal for any above-honor-system claim lacking a violation test or violation_evidence. Dangling anchor validation also verifies that evidence file paths and symbol names cited in the mapping actually exist.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Unit tests lacks_proof_* and dangling_anchor_* in .ckeletin/conform/src/main.rs prove the proof-detection logic flags above-honor-system claims lacking a violation test or evidence, and that dangling file anchors are caught.",
       "violation_tests": []
     },
@@ -265,7 +279,7 @@
       "checks": [],
       "enforcement_level": "script",
       "evidence": "`just conform` (.ckeletin/conform/src/main.rs) emits feedback signals for missing violation tests and above-honor-system claims lacking proof; surfaced in the report summary (feedback_signals).",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "The feedback vector and ENF-007 summary in .ckeletin/conform/src/main.rs produce the signals; the CI conform job surfaces them on every run.",
       "violation_tests": []
     },
@@ -275,7 +289,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "`just conform` FAILS (exit non-zero) on any `met` requirement that has neither an automated check / violation test NOR written violation_evidence — an unanchored `met` cannot pass the gate.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Unit tests anchored_met_passes / unanchored_met_is_rejected in .ckeletin/conform/src/main.rs prove an unanchored `met` is flagged; the anchoring gate runs in the CI conform job.",
       "violation_tests": []
     },
@@ -283,7 +297,7 @@
       "checks": [],
       "enforcement_level": "ci",
       "evidence": "The tag-triggered release workflow (.github/workflows/release.yml) gates its publish step on the conform job (`needs: conform`), so no release proceeds while conformance fails. A tag-version reconciliation step asserts the pushed tag (vX.Y.Z) equals the cli package CARGO_PKG_VERSION — preventing the historical incident where v0.2.0 was cut from package version 0.1.0. A scheduled spec-drift job continuously checks the live spec_version against the vendored one and opens an issue when upstream advances. The gate declares its SUBJECT (ENF-009 v0.9.0): the conform recipes (.ckeletin/Justfile) exit 0 with a subject announce when the upstream slug `peiman/ckeletin-rust` is absent from Cargo.toml (a derived project), and the upstream-only spec-drift CI job is gated on `github.repository == 'peiman/ckeletin-rust'` — so an inherited gate in a consumer declares it verified nothing rather than blocking that project's release or passing silently as proven conformance.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".github/workflows/release.yml gates release on the conform job; the tag-version step fails the release when the tag and package version disagree; .github/workflows/ci.yml runs `just conform`; the spec-drift detector job surfaces upstream advances so drift is caught between releases. Subject declaration: the conform recipes in .ckeletin/Justfile short-circuit (exit 0 + announce) on absence of the upstream slug, and spec-drift.yml is `github.repository`-gated — proven by the conform_guard integration test that a derived project's `just conform` no-ops and declares its subject.",
       "violation_tests": []
     },
@@ -293,7 +307,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "A deterministic conformance-report.json (sorted keys, no timestamp) is published at the repo root, projected from conformance-mapping.toml. `just conform` regenerates it in-memory and FAILS if the committed report drifted from the mapping (sync-check). The spec repo aggregates this report instead of hand-authoring.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Unit tests report_projection_is_deterministic / sync_check_detects_drift in .ckeletin/conform/src/main.rs prove the report is a stable projection and that drift fails the gate; conformance-report.json is the published artifact.",
       "violation_tests": []
     },
@@ -301,7 +315,7 @@
       "checks": [],
       "enforcement_level": "structural",
       "evidence": "Rust's tree-walking scanners are bounded target-collectors, not recursive walks, so they cannot descend into nested checkouts (git worktrees, vendored copies): the scaffold scanner in .ckeletin/crate/src/scaffold_scan.rs collects a fixed set (named root manifests, the workflows directory, and each layer crate's manifest) with no recursion; the conform tool does no file walk; cargo builds only workspace members. Immune by construction.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Structural: .ckeletin/crate/src/scaffold_scan.rs collect_scan_targets is a bounded collector (no recursion, no WalkDir) — descent into a nested checkout is impossible by construction; .ckeletin/conform/src/main.rs does no tree walk. Covered by scaffold_scan unit tests asserting the collected target set.",
       "violation_tests": []
     },
@@ -311,7 +325,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "output.rs: stdout (data), stderr (tracing status), log file (tracing audit).",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/crate/src/output.rs unit tests assert stream routing (human→writer, json→envelope on stdout, error→stderr); a routing regression fails them in CI (`just check`).",
       "violation_tests": []
     },
@@ -323,7 +337,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "--output json flag. In machine-readable mode a success envelope exits 0 and an error envelope exits non-zero. A command chooses that code with output::ExitError; crates/cli/src/main.rs::failure_code returns output::exit_code_of instead of always 1. A chosen 0 becomes 1. clap --help and --version exit 0, and a usage error exits 2 as plain text before run (the OUT-002 pre-resolution exemption). Integration tests verify the JSON envelope on stdout with clean stderr, the exit agreement, and the clap exemption.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "crates/cli/tests/cli.rs ping_json_mode_has_success_status, json_mode_bad_config_produces_json_error_on_stdout, help_exits_zero_as_plain_text, version_flag_exits_zero_as_plain_text, and usage_error_exits_two_as_plain_text assert the exit agreement and the clap exemption. .ckeletin/crate/src/output.rs::exit_code_of and crates/cli/src/main.rs::failure_code assert a chosen code is the process code. A regression fails them in CI (`just check`).",
       "violation_tests": []
     },
@@ -333,7 +347,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "Envelope struct emits all four keys (status, command, data, error) as a TOTAL schema (OUT-003): no skip_serializing_if, so an absent value (data on error, error on success) serializes as JSON null, never omitted. The command identifier is the full path without the program name (.ckeletin/crate/src/output.rs::command_id): words joined by one space. A top-level command is its name alone. This CLI is flat, so ping, version, and catalog stay those names. Error-object shape (OUT-003 v0.11.0, #40): the error field is a structured EnvelopeError { code, message } — code always present (null, as rust has no stable error codes yet), message human-readable; not a bare string. Unit tests assert present-and-null for data/error and the {code, message} error object.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/crate/src/output.rs envelope_* unit tests assert the {status, command, data, error} total envelope shape (every key present; absent value is JSON null) AND the structured error object {code, message}. .ckeletin/crate/src/output.rs::command_id is the path without the program name; crates/cli/src/main.rs::command_id covers the flat names. crates/cli/tests/cli.rs asserts the live error envelope carries error.message + null error.code and command ping, version, or catalog. A regression fails them in CI (`just check`).",
       "violation_tests": []
     },
@@ -343,7 +357,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "Output::success/message/error shadow-log the rendered data (not just the command name) to the audit layer, and file audit logging is on by default (Config.log_file_enabled defaults to true; --no-audit or log_file_enabled=false opts out). Active in both human and JSON modes.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Shadow-log unit tests success_shadow_logs_the_rendered_data + message_shadow_logs_the_message_text in .ckeletin/crate/src/output.rs; default-on/opt-out integration tests audit_log_written_under_config_home_by_default + no_audit_flag_disables_the_log_file in crates/cli/tests/cli.rs; content test audit_log_content_contains_output_success_event_and_data in crates/cli/tests/cli.rs",
       "violation_tests": []
     },
@@ -353,7 +367,7 @@
       ],
       "enforcement_level": "linter",
       "evidence": "Domain, infrastructure, and framework crates each declare `[lints.clippy] print_stdout = 'deny'` and `print_stderr = 'deny'` in their Cargo.toml. A `println!` in domain or infrastructure code fails `cargo clippy` (lint-level, not just compile-time). Verified: adding `println!(\"x\")` to domain code produces `error: use of println!` under the print_stdout lint and the compile fails. The cli crate (presentation layer) is exempt — it is the only crate authorized to write to stdout/stderr via the Output struct.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "crates/domain/Cargo.toml, crates/infrastructure/Cargo.toml, and .ckeletin/crate/Cargo.toml each carry `[lints.clippy] print_stdout = 'deny' / print_stderr = 'deny'`. These lints run in `just ckeletin-clippy` (part of `just check`, gated by CI). A regression (adding a println! to domain) fails the lint and hence fails CI. Verified during this conformance wave: a temporary println! probe appended to domain code produced `error: use of println!` (clippy::print_stdout) and nonzero clippy exit; the probe was removed before committing.",
       "violation_tests": []
     },
@@ -363,7 +377,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "The `version` command and `--version` surface semver (CARGO_PKG_VERSION), source commit, build date, and a dirty flag via infrastructure::build_info::BuildInfo; each field degrades to an explicit \"unknown\" (option_env!) rather than being omitted or fabricated.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Integration test version_command_json_has_fields in crates/cli/tests/cli.rs asserts version/commit/date/dirty are all present; build_info + version.rs unit tests cover the unknown-degradation and the dirty-suffix parse.",
       "violation_tests": []
     },
@@ -371,15 +385,15 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "TDD enforced via AGENTS.md and CLAUDE.md. Cannot automate intent.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Analysis: TDD is an intent no check can verify post-hoc (a test written after code is indistinguishable from one written before). Mandated in AGENTS.md + CLAUDE.md; git history shows tests committed atomically with implementation. Artifact: AGENTS.md 'Testing'/'Workflow' + git history.",
       "violation_tests": []
     },
     "CKSPEC-TEST-002": {
       "checks": [],
       "enforcement_level": "ci",
-      "evidence": "`just coverage` enforces 85% line coverage via cargo-llvm-cov, gated by the CI coverage job (.github/workflows/ci.yml). The build-time conformance generator (.ckeletin/conform) is an excluded, documented denominator; the rest of the workspace is ~99.8%.",
-      "status": "met",
+      "evidence": "`just coverage` enforces 85% line coverage via cargo-llvm-cov, gated by the CI coverage job (.github/workflows/ci.yml). The build-time conformance generator (.ckeletin/conform) is an excluded, documented denominator; this is line coverage and does not establish statement coverage.",
+      "status": "declared",
       "violation_evidence": "`--fail-under-lines 85` in the `just coverage` recipe is a documented cargo-llvm-cov gate that exits non-zero below threshold (tooling-enforced); run by the CI coverage job, so a drop below 85% fails the build.",
       "violation_tests": []
     },
@@ -389,7 +403,7 @@
       ],
       "enforcement_level": "script",
       "evidence": "Writer injection in Output. No mock frameworks in Cargo.lock.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "The check fails if a mock-framework crate enters Cargo.lock; the writer-injection pattern (Output takes &mut dyn Write) is the DI mechanism in .ckeletin/crate/src/output.rs.",
       "violation_tests": []
     },
@@ -397,7 +411,7 @@
       "checks": [],
       "enforcement_level": "honor-system",
       "evidence": "Enforced via AGENTS.md and CLAUDE.md. Cannot automate grouping.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "Analysis: test+impl commit grouping is an intent no check can verify after the fact. Mandated in AGENTS.md + CLAUDE.md; git history shows atomic test+implementation commits. Artifact: AGENTS.md + git history.",
       "violation_tests": []
     },
@@ -407,7 +421,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "The upstream Consumer acceptance job checks out the PR head. A commit-pinned shared suite initializes a new application, exercises the released migration and compiles migrated downstream workspaces.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": "crates/cli/tests/consumer_acceptance.rs::consumer_job_tests_the_pr_commit_with_a_pinned_runner rejects a missing runner, a floating revision or an implicit merge checkout.",
       "violation_tests": []
     },
@@ -417,7 +431,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "just check runs ckeletin-health, which calls .ckeletin/scripts/check-framework-update.sh after the workspace compiles. The script compares .ckeletin/VERSION with ckeletin-upstream/main and prints when upstream is a newer semver. It names `just ckeletin-update`. It does not change the health exit code, skips when CI is set, honours CKELETIN_SKIP_UPDATE_CHECK=1, stays quiet when the fetch fails or the remote is missing, and does not run when Cargo.toml still names the upstream slug. A commit that does not change VERSION does not notify. A local version ahead of upstream does not notify.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/crate/tests/framework_update_notice.rs is the violation suite: notice_ignores_a_commit_that_does_not_change_version and notice_silent_when_local_is_ahead must not print Update available. health_recipe_runs_the_notice fails if ckeletin-health stops calling the script.",
       "violation_tests": []
     },
@@ -427,7 +441,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "just ckeletin-update restores only .ckeletin/ from an explicit ref or from ckeletin-upstream/main (the upstream default branch). Before that restore it compares the committed framework tree with upstream at the recorded .ckeletin/VERSION. Uncommitted changes always stop the command. A committed local difference stops it unless discard_local=true, which says it is discarding that difference and does not discard uncommitted work. just ckeletin-update-dry-run prints a local difference and changes nothing. just ckeletin-update-check-compatibility exits 1 without modifying the tree when a local difference exists, and on a clean tree applies the candidate and restores it with a trap. The command prints the framework version before and after and sets CKELETIN_UPDATE_RESULT from/to. .ckeletin/VERSION is that version. A git tag passed as the ref is only a pin.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/crate/tests/update_mechanism.rs::committed_local_file_stops_update .ckeletin/crate/tests/update_mechanism.rs::discard_local_does_not_bypass_uncommitted_changes .ckeletin/crate/tests/update_mechanism.rs::dry_run_prints_local_difference_and_changes_nothing .ckeletin/crate/tests/update_mechanism.rs::compatibility_check_stops_on_local_difference_without_modifying .ckeletin/Justfile recipes ckeletin-update, ckeletin-update-dry-run, and ckeletin-update-check-compatibility are the command.",
       "violation_tests": []
     },
@@ -438,7 +452,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "just ckeletin-check-update json prints current, latest, and update_available. just ckeletin-update prints CKELETIN_UPDATE_RESULT with status, from, to, committed, rolled_back, reason, and discarded. A stop uses status stopped, reason uncommitted or local_difference or unknown_version, to null, committed false, and discarded false. A success after discard sets discarded true.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/crate/tests/framework_update_notice.rs::json_check_reports_current_latest_and_availability parses current, latest, and update_available. .ckeletin/crate/tests/update_mechanism.rs::assert_stopped parses the stop object. .ckeletin/Justfile emits CKELETIN_UPDATE_RESULT.",
       "violation_tests": []
     },
@@ -449,7 +463,7 @@
       ],
       "enforcement_level": "test",
       "evidence": "Config::load applies framework defaults, then optional [defaults] from the repo-root ckeletin-project.toml embedded at compile time, then the config file, then environment variables. CLI flags are applied after load and still win. An unknown key in [defaults] fails load. Other tables in that file are ignored. The file lives outside .ckeletin/, so a framework update leaves it in place.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/crate/src/config.rs::project_default_log_level_applies_when_nothing_else_sets_it .ckeletin/crate/src/config.rs::config_file_overrides_project_default .ckeletin/crate/src/config.rs::env_overrides_project_default .ckeletin/crate/src/config.rs::unknown_project_default_key_fails_load .ckeletin/crate/src/config.rs::project_defaults_file_is_outside_framework_tree .ckeletin/crate/src/project_config.rs::load_ignores_framework_option_defaults_table",
       "violation_tests": []
     },
@@ -459,17 +473,16 @@
       ],
       "enforcement_level": "test",
       "evidence": "The updater isolates its commit, skips a matching revision and rolls back a failed compile including the lockfile. The consumer job interrupts replacement and checks the restored application and staged work.",
-      "status": "met",
+      "status": "declared",
       "violation_evidence": ".ckeletin/crate/tests/update_mechanism.rs::repeating_the_same_update_keeps_the_commit_and_the_index .ckeletin/crate/tests/update_mechanism.rs::update_compile_fail_rolls_back_cleanly .ckeletin/crate/tests/update_mechanism.rs::hardening_update_leaves_unrelated_staged_changes_alone",
       "violation_tests": []
     }
   },
-  "spec_version": "0.15.0",
+  "spec_version": "0.16.0",
   "summary": {
     "deferred": 0,
-    "met": 48,
+    "declared": 48,
     "partial": 0,
-    "passed": true,
     "total": 48
   }
 }
