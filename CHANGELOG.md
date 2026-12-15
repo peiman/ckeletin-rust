@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New projects define commands in `crates/commands`. The `cli` executable supplies the binary name and environment prefix, then returns the command status. Build and run commands stay the same. Framework updates leave existing projects’ application crates in place.
+
 ### Fixed
 
 - Conformance checks every release date, order, category and comparison link. Spec 0.16.0 declarations identify the source rules and leave human review separate. The coverage job measures lines, leaving statement coverage unverified.

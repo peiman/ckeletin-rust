@@ -1,5 +1,5 @@
 //! Worked example: bake the binary's build identity into compile-time env vars
-//! that `crates/cli/src/version.rs` reads. This is the wiring half of ckeletin's
+//! that `crates/commands/src/version.rs` reads. This is the wiring half of ckeletin's
 //! build-identity primitive — adopters keep, customize, or delete it like the
 //! `ping` command. Best-effort: any git failure degrades to an honest "unknown",
 //! never a build failure and never a fabricated value.
@@ -28,7 +28,7 @@ fn main() {
     }
     if !found_git {
         // No .git yet (e.g. scaffold init before `git init`). Point at the
-        // expected location relative to this crate (crates/cli → ../../.git).
+        // expected location relative to this crate (crates/commands → ../../.git).
         // Once `git init` creates the file, the next build reruns this script
         // and bakes the real commit SHA.
         println!("cargo:rerun-if-changed=../../.git/HEAD");

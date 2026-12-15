@@ -5,7 +5,7 @@
 **ckeletin-rust** is a Rust CLI scaffold implementing the [ckeletin spec](https://github.com/peiman/ckeletin) (spec version tracked in CONFORMANCE.md / `conformance-mapping.toml`, not hardcoded here). It enforces four-layer architecture at compile time through a Cargo workspace with separate crates.
 
 Key characteristics:
-- **Workspace with 6 members:** `crates/domain`, `crates/infrastructure`, `crates/cli`, `.ckeletin/crate` (framework runtime), `.ckeletin/conform` (conformance generator), `.ckeletin/catalog-clap` (clap → catalog walk)
+- **Workspace with 7 members:** `crates/domain`, `crates/infrastructure`, `crates/cli`, `crates/commands`, `.ckeletin/crate` (framework runtime), `.ckeletin/conform` (conformance generator), `.ckeletin/catalog-clap` (clap → catalog walk)
 - **Compile-time architecture enforcement:** Crate boundaries in Cargo.toml prevent reverse dependencies. Violation tests prove it (CKSPEC-ENF-006)
 - **Three-stream output:** stdout (data), stderr (status), log file (audit)
 - **JSON mode:** `--output json` flag for machine-readable output on every command
@@ -30,12 +30,14 @@ crates/
 │   └── src/
 │       ├── lib.rs
 │       └── ping.rs     # Example: pure function, returns typed result
-├── infrastructure/     # Re-export shim — imports .ckeletin/crate, exposes it to cli
+├── infrastructure/     # Re-export shim — imports .ckeletin/crate, exposes it to commands
 │   └── src/
 │       └── lib.rs      # Re-exports only: `pub use ckeletin::*;`
-└── cli/                # Entry + commands — depends on domain + infrastructure
+├── cli/                # Binary entry and end-to-end tests
+│   └── src/main.rs     # Supplies application identity and returns the status
+└── commands/           # Command library
     └── src/
-        ├── main.rs     # Bootstrap only: parse, config, logging init, dispatch, error rendering
+        ├── lib.rs      # Parsing, config, logging, dispatch and error rendering
         ├── root.rs     # clap derive: Cli struct, Commands enum, OutputFormat
         ├── ping.rs     # Handler: calls domain, renders via infrastructure
         ├── version.rs  # Handler: consumes ckeletin::build_info::BuildInfo framework primitive
@@ -44,8 +46,9 @@ crates/
 
 **Dependency direction (compile-time enforced):**
 - `domain` → serde only. Cannot import clap, figment, tracing, infrastructure.
-- `infrastructure` → re-exports `.ckeletin/crate` (`ckeletin`). Cannot import domain or cli.
-- `cli` → Imports both domain and infrastructure, and calls `.ckeletin/catalog-clap`. The framework runtime crate does not depend on clap.
+- `infrastructure` → re-exports `.ckeletin/crate` (`ckeletin`). Cannot import domain, commands or cli.
+- `commands` → Uses domain, infrastructure, clap and the catalog adapter.
+- `cli` → Depends on commands alone in production. Keep parsing and dispatch in the command library.
 
 **Violation tests:** `crates/domain/tests/architecture_violations.rs` and `crates/infrastructure/tests/architecture_violations.rs` use `trybuild` to verify that violating a boundary produces a compile error.
 
@@ -87,7 +90,7 @@ crates/
 [layers]
 domain = ["crates/domain"]          # or ["chat-core", "chat-models"]
 infrastructure = ["crates/infrastructure"]
-cli = ["crates/cli"]
+cli = ["crates/commands"]
 ```
 
 **`[allowlists]`** — complete `[dependencies]` sections allowed for each layer.  The scaffold ships with `domain = ["serde"]` and `infrastructure = ["ckeletin"]`.  Add to these lists when your domain legitimately needs more deps — use TOML comments as justifications:
@@ -161,7 +164,7 @@ Follow these steps exactly. Every file listed below must be touched — skipping
    - No framework imports — only `serde` and `std`
    - Declare the module in `crates/domain/src/lib.rs`: `pub mod mycommand;`
 
-2. **CLI handler** (`crates/cli/src/mycommand.rs`):
+2. **CLI handler** (`crates/commands/src/mycommand.rs`):
    - Calls domain function, passes result to `Output::success()`
    - Takes `&Output` as parameter for format selection
    - For a "no-data-to-report" success path (e.g. "no recorded
@@ -172,18 +175,18 @@ Follow these steps exactly. Every file listed below must be touched — skipping
      bare String to `success` wraps it as a raw string blob in the
      envelope's `data` slot. See `output.rs` for the contract.
 
-3. **Declare the module in `crates/cli/src/main.rs`:**
+3. **Declare the module in `crates/commands/src/lib.rs`:**
    - Add `mod mycommand;` alongside the existing `mod ping;`, `mod version;`, `mod catalog;`
 
-4. **Wire the variant into `crates/cli/src/root.rs` (`Commands` enum):**
+4. **Wire the variant into `crates/commands/src/root.rs` (`Commands` enum):**
    - Add a new variant (e.g. `MyCommand`) with a doc comment that becomes the help text
 
-5. **Wire the dispatch arm in `crates/cli/src/main.rs` (`run_inner`):**
+5. **Wire the dispatch arm in `crates/commands/src/lib.rs` (`run_inner`):**
    - In the `match cli.command { … }` block inside `run_inner`, add:
      `root::Commands::MyCommand => mycommand::execute(&output).map_err(|e| Box::new(e) as _),`
    - Handlers return `Result<(), ExitError>`. `Ok` exits 0. `Err(ExitError::new(message, code))` chooses the non-zero process exit; `run` renders the one error envelope and exits with that code. Do not also call `Output::error` from the handler. A chosen code of 0 exits 1. A write failure is `ExitError` code 1 via `From<io::Error>`.
 
-6. **Wire the subcommand name in `crates/cli/src/main.rs` (`subcommand_name`):**
+6. **Wire the subcommand name in `crates/commands/src/lib.rs` (`subcommand_name`):**
    - In the exhaustive `match command { … }` inside `subcommand_name`, add:
      `root::Commands::MyCommand => "my-command",`
    - This match has NO default arm by design — omitting a new variant is a compile error, preventing silent fallbacks in error envelopes.
@@ -215,9 +218,9 @@ Follow these steps exactly. Every file listed below must be touched — skipping
 
 > **Consuming a framework primitive: the `version` command.**
 > `ping` shows a command built on your OWN domain type. `version`
-> (`crates/cli/src/version.rs`) shows the other case: a command built on a
+> (`crates/commands/src/version.rs`) shows the other case: a command built on a
 > FRAMEWORK primitive — `ckeletin::build_info::BuildInfo`. The build identity is
-> baked at compile time by `crates/cli/build.rs` (one atomic `git describe
+> baked at compile time by `crates/commands/build.rs` (one atomic `git describe
 > --dirty`, degrading to `unknown` on any git failure, with a `cargo:warning=`
 > emitted at build time when degrading) and read explicitly via
 > `option_env!` in `version::current()` — the `env!` wiring is deliberately not
@@ -229,10 +232,10 @@ Follow these steps exactly. Every file listed below must be touched — skipping
 
 - **Domain has zero framework deps.** If you need logging in domain, return data and let the CLI layer log it.
 - **All output through `Output` struct.** Never `println!` or `eprintln!` in domain or infrastructure. The output system handles stream routing and shadow logging.
-- **Domain types handed to `Output::success` must implement both `Serialize` and `Display`.** `Output::success<T: Serialize + Display>` renders via `Display` in human mode and serializes via `Serialize` in JSON mode. One value, two outputs — presentation lives on the type. Implementing only `Serialize` means the type doesn't compile into a `success()` call; implementing only `Display` means JSON mode silently renders a string blob. See `crates/cli/src/ping.rs` for a worked example.
+- **Domain types handed to `Output::success` must implement both `Serialize` and `Display`.** `Output::success<T: Serialize + Display>` renders via `Display` in human mode and serializes via `Serialize` in JSON mode. One value, two outputs — presentation lives on the type. Implementing only `Serialize` means the type doesn't compile into a `success()` call; implementing only `Display` means JSON mode silently renders a string blob. See `crates/commands/src/ping.rs` for a worked example.
 - **No-data success paths use `Output::message()`, not `Output::success()` with a `&format!("...")` string.** The `message` helper writes a human sentence in text mode and an envelope with `data: {"message": msg}` in JSON mode — a stable, structured shape instead of a raw string blob.
-- **Error envelopes must identify the failing subcommand.** Capture the command name from `&cli.command` *before* moving `cli` into `run_inner`, thread it into `Output::error`. Use an exhaustive `match` (not a default arm) so new subcommands are a compile error until they declare their own name — no silent fallback. See `crates/cli/src/main.rs::subcommand_name`. The id is `output::command_id`: the full path without the program name, words joined by one space. This CLI is flat, so the id is the name alone (`ping`, `version`, `catalog`). Do not prefix the program name.
-- **Output mode precedence (SSOT):** explicit CLI flag (`--output text|json`) > config file / env (`json = true` or `CKELETIN_JSON=true`) > default (human). `--output text` overrides a `json=true` config in both directions. This is computed once in `main.rs::resolve_output_mode` — not separately in `run` and `run_inner`.
+- **Error envelopes must identify the failing subcommand.** Capture the command name from `&cli.command` *before* moving `cli` into `run_inner`, thread it into `Output::error`. Use an exhaustive `match` (not a default arm) so new subcommands are a compile error until they declare their own name — no silent fallback. See `crates/commands/src/lib.rs::subcommand_name`. The id is `output::command_id`: the full path without the program name, words joined by one space. This CLI is flat, so the id is the name alone (`ping`, `version`, `catalog`). Do not prefix the program name.
+- **Output mode precedence (SSOT):** explicit CLI flag (`--output text|json`) > config file / env (`json = true` or `CKELETIN_JSON=true`) > default (human). `--output text` overrides a `json=true` config in both directions. The command library resolves this in `crates/commands/src/lib.rs::resolve_output_mode`.
 - **Typed configuration.** Add fields to `Config` struct in `.ckeletin/crate/src/config.rs`. figment deserializes at startup — no runtime type assertions.
 - **Invalid log level strings are startup errors.** `logging::init` validates `console_level` and `file_level` against the known set (`trace|debug|info|warn|error|off`) and returns `Err` rather than silently accepting a directive string that could empty the audit stream.
 - **Error handling:** `thiserror` for typed errors, `Box<dyn Error>` at application boundary.
@@ -250,7 +253,7 @@ The audit log (CKSPEC-OUT-004) writes to `~/.config/<app>/logs/` by default, usi
 
 ## Build Identity
 
-`crates/cli/build.rs` bakes `CKELETIN_BUILD_COMMIT` and `CKELETIN_BUILD_DATE` at compile time via `git describe --dirty`. If any git command fails (fresh `git init`, no tags, detached HEAD), the build degrades to `"unknown"` and emits a `cargo:warning=` so the degradation is visible at build time — not silent. A project created with `just init` gets a committed git repository; `build.rs` is re-run after the commit so the first build bakes real identity.
+`crates/commands/build.rs` bakes `CKELETIN_BUILD_COMMIT` and `CKELETIN_BUILD_DATE` at compile time via `git describe --dirty`. If any git command fails (fresh `git init`, no tags, detached HEAD), the build degrades to `"unknown"` and emits a `cargo:warning=` so the degradation is visible at build time — not silent. A project created with `just init` gets a committed git repository; `build.rs` is re-run after the commit so the first build bakes real identity.
 
 ## Testing
 

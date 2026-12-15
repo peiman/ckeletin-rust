@@ -9,13 +9,8 @@ license.workspace = true
 name = "ckeletin-rust"
 path = "src/main.rs"
 
-# CLI crate: the ONLY crate that depends on both domain and infrastructure.
-# This is where directed dependencies converge (CKSPEC-ARCH-002).
 [dependencies]
-domain = { path = "../domain" }
-infrastructure = { path = "../infrastructure" }
-clap = { workspace = true }
-ckeletin-catalog-clap = { path = "../../.ckeletin/catalog-clap" }
+commands = { path = "../commands" }
 
 [dev-dependencies]
 assert_cmd = { workspace = true }

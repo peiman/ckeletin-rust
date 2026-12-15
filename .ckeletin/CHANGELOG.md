@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The initializer and fallback layer discovery recognize the separate command library. Existing projects keep their combined CLI when updating the framework.
+
 - The upstream declaration generator checks release history and includes the spec digest. It no longer publishes a pass verdict before executing checks.
 
 ## [0.2.42] - 2026-12-13
