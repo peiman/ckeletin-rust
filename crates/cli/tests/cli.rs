@@ -383,6 +383,10 @@ fn audit_log_content_contains_output_success_event_and_data() {
         .collect();
 
     assert!(
+        content.contains("note: writing audit logs under"),
+        "missing first-run notice in the audit log"
+    );
+    assert!(
         content.contains("output.success"),
         "audit log must contain the output.success event, got:\n{content}"
     );

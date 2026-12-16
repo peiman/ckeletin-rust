@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- New CLIs audit the first-run log notice after writing it. A closed status stream no longer causes a panic.
+
 - New projects refresh build identity after unstaged edits and restores. Existing applications can copy the updated crates/commands/build.rs. Version output now explicitly marks an unknown tree state.
 - The optional public-library test now imports the command crate itself. The scaffold test checks that the import compiles when the dependency is added and that the allowlist rejects it.
 
