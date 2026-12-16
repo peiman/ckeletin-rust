@@ -226,35 +226,17 @@ fn run_inner(cli: root::Cli, binary: &str, build: &BuildInfo) -> Result<(LogGuar
     let audit_path =
         logging::resolve_audit_path(&config.log_file_path, &config.log_location, binary);
 
-    // First-run heads-up: tell the user once — when the audit log directory is
-    // first created — that we're writing it and how to turn it off. Goes to the
-    // status stream (stderr), human mode only; silent in JSON mode and on every
-    // later run.
-    //
-    // Note: this eprintln! intentionally runs BEFORE logging::init (the audit
-    // worker isn't alive yet — the notice is about creating the log dir), so it
-    // is not shadow-logged. This is the one justified pre-audit stderr write.
-    if audit_enabled && !json_mode {
-        let audit_dir = audit_path.parent();
-        let first_run = audit_dir
-            .is_some_and(|dir| !dir.as_os_str().is_empty() && logging::path_is_missing(dir));
-        if first_run {
-            // The daily rolling appender appends a YYYY-MM-DD suffix to the
-            // filename, so the actual log files are named e.g. "app.log.2026-06-09".
-            // We name the directory (which is stable) and the filename pattern.
-            let log_file_name = audit_path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "app.log".to_string());
-            let dir_display = audit_dir
-                .map(|d| d.display().to_string())
-                .unwrap_or_else(|| audit_path.display().to_string());
-            eprintln!(
-                "note: writing audit logs under {dir_display}/ (files named {log_file_name}.<date>); \
-                 this notice won't repeat; disable with --no-audit or log_file_enabled=false in config"
-            );
-        }
-    }
+    // Capture the first-run condition before the logger creates the directory.
+    let notice = audit_path.parent()
+        .filter(|dir| audit_enabled && !json_mode && !dir.as_os_str().is_empty() && logging::path_is_missing(dir))
+        .map(|dir| {
+            let file = audit_path.file_name().unwrap_or_default().to_string_lossy();
+            format!(
+                "note: writing audit logs under {}/ (files named {file}.<date>); \
+                 this notice won't repeat; disable with --no-audit or log_file_enabled=false in config",
+                dir.display()
+            )
+        });
 
     // Initialize logging — suppress stderr in JSON mode for clean output.
     // A logging init failure happens AFTER config load, so json_mode is
@@ -295,6 +277,16 @@ fn run_inner(cli: root::Cli, binary: &str, build: &BuildInfo) -> Result<(LogGuar
             });
         }
     };
+
+    if let Some(text) = notice {
+        // A closed status stream must not panic or claim delivery. The command
+        // still determines the exit code, just as on subsequent runs.
+        let _ = output.message(
+            &subcommand_name(&cli.command),
+            &text,
+            &mut std::io::stderr(),
+        );
+    }
 
     // Dispatch to command handler. On failure, wrap the error as PostConfig so
     // the caller receives the guard alongside the error — keeping the audit

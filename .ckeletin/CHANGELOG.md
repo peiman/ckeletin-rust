@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Human results are formatted once so the audit log records the same value the user saw, even when formatting depends on changing state.
+
 - Human version output now says (tree unknown) when Git metadata is missing, matching the JSON dirty field.
 - The optional `public_imports_cli.rs` test imports the command library directly. If you have a copy, update it from `.ckeletin/tests/violations/`, use your actual library name in the import and review the new compiler diagnostic. Remove the case for a binary-only CLI. The dependency allowlist still runs independently.
 

@@ -297,9 +297,11 @@ impl Output {
         // selected by the caller only after the write succeeds.
         match self.mode {
             OutputMode::Human => {
-                writeln!(out, "{data}")?;
+                // Display can depend on changing state. Format once for both streams.
+                let rendered = data.to_string();
+                writeln!(out, "{rendered}")?;
                 out.flush()?;
-                tracing::debug!(command = command, data = %data, "output.success");
+                tracing::debug!(command = command, data = %rendered, "output.success");
             }
             OutputMode::Json => {
                 let envelope = Envelope::success(command, data).map_err(io::Error::other)?;
@@ -683,6 +685,26 @@ mod tests {
                 .unwrap();
         });
         assert!(logged.contains("only_in_json"), "{logged}");
+    }
+
+    #[test]
+    fn human_shadow_uses_the_same_display_result() {
+        #[derive(Serialize)]
+        struct Counter(std::cell::Cell<u32>);
+        impl fmt::Display for Counter {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.set(self.0.get() + 1);
+                write!(f, "reading-{}", self.0.get())
+            }
+        }
+        let mut sink = Vec::new();
+        let logged = capture_shadow_log(|| {
+            Output::new(OutputMode::Human)
+                .success("read", &Counter(std::cell::Cell::new(0)), &mut sink)
+                .unwrap();
+        });
+        assert_eq!(sink, b"reading-1\n");
+        assert!(logged.contains("reading-1"), "{logged}");
     }
 
     #[test]
