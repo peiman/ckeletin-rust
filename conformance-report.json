@@ -1,6 +1,6 @@
 {
   "scope": "declarations",
-  "spec_sha256": "d1defcd690f3265ac6a600e5582a99fd45e9a337160cbae99e0054e6047a6b9a",
+  "spec_sha256": "95149a5d49ab25fbf0499254c7c070bf703fd5ec1819750b29f596781ff73134",
   "implementation": "ckeletin-rust",
   "requirements": {
     "CKSPEC-AGENT-001": {
@@ -359,7 +359,7 @@
         "cargo test -p ckeletin --lib output"
       ],
       "enforcement_level": "script",
-      "evidence": "Output::success/message/error shadow-log the rendered data (not just the command name) to the audit layer, and file audit logging is on by default (Config.log_file_enabled defaults to true; --no-audit or log_file_enabled=false opts out). Active in both human and JSON modes.",
+      "evidence": "Output::success/message/error shadow-log the rendered data (not just the command name) to the audit layer, and file audit logging is on by default (Config.log_file_enabled defaults to true; --no-audit or log_file_enabled=false opts out). Active in both human and JSON modes. clap exits on built-in help, the version flag and usage errors before configuration. The version subcommand uses normal audited output.",
       "status": "declared",
       "violation_evidence": "Shadow-log unit tests success_shadow_logs_the_rendered_data + message_shadow_logs_the_message_text in .ckeletin/crate/src/output.rs; default-on/opt-out integration tests audit_log_written_under_config_home_by_default + no_audit_flag_disables_the_log_file in crates/cli/tests/cli.rs; content test audit_log_content_contains_output_success_event_and_data in crates/cli/tests/cli.rs",
       "violation_tests": []
@@ -481,7 +481,7 @@
       "violation_tests": []
     }
   },
-  "spec_version": "0.16.0",
+  "spec_version": "0.17.0",
   "summary": {
     "deferred": 0,
     "declared": 48,

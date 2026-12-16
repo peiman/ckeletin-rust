@@ -1,8 +1,8 @@
-# Ckeletin Spec v0.16.0 — Rust Conformance Report
+# Ckeletin Spec v0.17.0 — Rust Conformance Report
 
 **Implementation:** ckeletin-rust
-**Spec version:** 0.16.0
-**Report date:** 2026-12-15
+**Spec version:** 0.17.0
+**Report date:** 2026-12-16
 **Total:** 48 requirements mapped. Execution and human review are recorded separately.
 
 This report is reconciled with `conformance-mapping.toml` (the machine-readable
@@ -102,7 +102,7 @@ continues to refine the spec.
 | CKSPEC-OUT-001 | Three-stream output separation | declared | script | stdout (data), stderr (status via tracing), file (audit) |
 | CKSPEC-OUT-002 | Machine-readable output mode | declared | script | `--output json`; `crates/cli/tests/cli.rs` verifies the JSON envelope on stdout |
 | CKSPEC-OUT-003 | Standardized output envelope | declared | script | `Envelope { status, command, data, error }`; `output::tests::envelope_*` |
-| CKSPEC-OUT-004 | Shadow logging | declared | script | Shadow-logs rendered data; audit on by default (`--no-audit` opts out) |
+| CKSPEC-OUT-004 | Shadow logging | declared | script | Commands audit rendered data by default. Early clap exits leave the audit log untouched. `--no-audit` opts out. |
 | CKSPEC-OUT-005 | Output isolation from business logic | declared | linter | `print_stdout = "deny"` + `print_stderr = "deny"` in domain/infra/.ckeletin/crate `[lints.clippy]` (see note) |
 | CKSPEC-OUT-006 | Build identity in version output | declared | script | `version` and `--version` share the executable's version and Git metadata. `just init-smoke` tests an independently versioned executable. |
 
