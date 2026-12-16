@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- New projects refresh build identity after unstaged edits and restores. Existing applications can copy the updated crates/commands/build.rs. Version output now explicitly marks an unknown tree state.
 - The optional public-library test now imports the command crate itself. The scaffold test checks that the import compiles when the dependency is added and that the allowlist rejects it.
 
 - `--version` and `version` report the executable's version even when the command library has a different one. In new projects, `ckeletin-doctor` reads the same environment prefix as the application when locating the audit log.

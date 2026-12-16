@@ -77,10 +77,16 @@ impl BuildInfo {
     }
 
     /// One-line version string: `"<version>, commit <commit>, built <date>"`,
-    /// with `" (dirty)"` appended when built from an uncommitted tree. Mirrors
+    /// with `" (dirty)"` for tracked edits or `" (tree unknown)"` without Git. Mirrors
     /// ckeletin-go's `--version` rendering.
     pub fn version_line(&self) -> String {
-        let dirty = if self.dirty { " (dirty)" } else { "" };
+        let dirty = if self.commit == UNKNOWN {
+            " (tree unknown)"
+        } else if self.dirty {
+            " (dirty)"
+        } else {
+            ""
+        };
         format!(
             "{}, commit {}, built {}{}",
             self.version, self.commit, self.date, dirty
@@ -127,7 +133,10 @@ mod tests {
         // The honest-degradation path: when git can't resolve, UNKNOWN must flow
         // through verbatim — never dropped or special-cased into a real-looking line.
         let info = BuildInfo::new("0.1.0", UNKNOWN, UNKNOWN, false);
-        assert_eq!(info.version_line(), "0.1.0, commit unknown, built unknown");
+        assert_eq!(
+            info.version_line(),
+            "0.1.0, commit unknown, built unknown (tree unknown)"
+        );
         assert_eq!(serde_json::to_value(&info).unwrap()["dirty"], UNKNOWN);
     }
 
