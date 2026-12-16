@@ -2,7 +2,7 @@
 # Used by `just conform` to generate the conformance report.
 # Format agreed between ckeletin-go and ckeletin-rust architects.
 
-spec_version = "0.16.0"
+spec_version = "0.17.0"
 
 # ═══════════════════════════════════════════════════════════════
 # Architecture (CKSPEC-ARCH-001 through CKSPEC-ARCH-007)
@@ -261,7 +261,7 @@ violation_evidence = ".ckeletin/crate/src/output.rs envelope_* unit tests assert
 title = "Shadow logging"
 status = "declared"
 enforcement_level = "script"
-evidence = "Output::success/message/error shadow-log the rendered data (not just the command name) to the audit layer, and file audit logging is on by default (Config.log_file_enabled defaults to true; --no-audit or log_file_enabled=false opts out). Active in both human and JSON modes."
+evidence = "Output::success/message/error shadow-log the rendered data (not just the command name) to the audit layer, and file audit logging is on by default (Config.log_file_enabled defaults to true; --no-audit or log_file_enabled=false opts out). Active in both human and JSON modes. clap exits on built-in help, the version flag and usage errors before configuration. The version subcommand uses normal audited output."
 checks = ["cargo test -p ckeletin --lib output"]
 violation_tests = []
 violation_evidence = "Shadow-log unit tests success_shadow_logs_the_rendered_data + message_shadow_logs_the_message_text in .ckeletin/crate/src/output.rs; default-on/opt-out integration tests audit_log_written_under_config_home_by_default + no_audit_flag_disables_the_log_file in crates/cli/tests/cli.rs; content test audit_log_content_contains_output_success_event_and_data in crates/cli/tests/cli.rs"
