@@ -146,6 +146,15 @@ impl Config {
         Self::load_with_project_toml(config_path, env_prefix, EMBEDDED_PROJECT_TOML)
     }
 
+    /// Recover just the output preference if another setting or file is invalid.
+    /// Use the same environment provider and boolean decoding as normal startup.
+    pub fn json_from_env(env_prefix: &str) -> bool {
+        Figment::new()
+            .merge(Env::prefixed(env_prefix))
+            .extract_inner("json")
+            .unwrap_or(false)
+    }
+
     fn load_with_project_toml(
         config_path: Option<&str>,
         env_prefix: &str,
@@ -337,6 +346,21 @@ mod tests {
     /// the consuming application's embedded project defaults.
     fn load_in_jail(config_path: Option<&str>, prefix: &str) -> figment::Result<Config> {
         load_with_defaults("", config_path, prefix)
+    }
+
+    #[test]
+    fn config_error_keeps_json_from_the_application_environment() {
+        Jail::expect_with(|jail| {
+            jail.set_env("OTHER_JSON", "true");
+            assert!(!Config::json_from_env("DEMO_"));
+            jail.set_env("DEMO_JSON", "true");
+            jail.set_env("DEMO_LOG_FILE_ENABLED", "invalid");
+            assert!(load_in_jail(None, "DEMO_").is_err());
+            assert!(Config::json_from_env("DEMO_"));
+            jail.set_env("DEMO_JSON", "invalid");
+            assert!(!Config::json_from_env("DEMO_"));
+            Ok(())
+        });
     }
 
     /// Env prefix is respected — uses figment::Jail for race-free env isolation.

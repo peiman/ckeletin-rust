@@ -47,8 +47,13 @@ pub fn run(binary: &str, package_version: &str) -> i32 {
             0
         }
         Err(RunError::PreConfig { error }) => {
-            // Config load failed — output mode is CLI flag only (no config yet).
-            render_failure(&cmd_name, &explicit_output, false, error.as_ref())
+            // The initializer renames this prefix along with the one at Config::load.
+            render_failure(
+                &cmd_name,
+                &explicit_output,
+                Config::json_from_env("CKELETIN_"),
+                error.as_ref(),
+            )
         }
         Err(RunError::LogInitFailed {
             error,
@@ -128,7 +133,7 @@ fn failure_code(error: &(dyn std::error::Error + 'static)) -> i32 {
 /// outer run() can render the error while the audit worker is still alive.
 enum RunError {
     /// Error occurred before config was loaded (e.g., config file not found).
-    /// The guard is not yet available; output mode is CLI-flag-only.
+    /// Only the explicit output flag and environment are available.
     PreConfig { error: Box<dyn std::error::Error> },
     /// Logging initialization failed (config was loaded but the log file
     /// couldn't be created). json_mode is known from config; no guard exists.
@@ -203,13 +208,12 @@ fn subcommand_name(command: &root::Commands) -> String {
 /// (fixing the CKSPEC-OUT-004 gap where error events were dropped because the
 /// guard died before Output::error ran).
 fn run_inner(cli: root::Cli, binary: &str, build: &BuildInfo) -> Result<(LogGuard, ()), RunError> {
-    // Load configuration (defaults → file → env). On failure, json_mode is
-    // unknown (no config yet), so we use CLI-flag-only mode.
+    // A failed load must not prevent the caller from reading the output override.
     let config = Config::load(cli.config.as_deref(), "CKELETIN_")
         .map_err(|e| RunError::PreConfig { error: e })?;
 
     // Determine output mode ONCE (SSOT). Explicit CLI flag wins both directions;
-    // config.json (set via config file or CKELETIN_JSON env) is the fallback.
+    // config.json (from the file or environment) is the fallback.
     let json_mode = resolve_output_mode(&cli.output, config.json);
 
     // Determine log level: --verbose overrides config
