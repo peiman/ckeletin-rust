@@ -46,3 +46,53 @@ fn entry_depends_on_commands_and_nothing_depends_on_entry() {
         }
     }
 }
+
+#[test]
+fn entry_only_bootstraps() {
+    assert!(
+        bootstrap_only(include_str!("../src/main.rs")),
+        "ARCH-006: main.rs should only pass application identity to commands and forward the status"
+    );
+}
+
+#[test]
+fn catches_work_inside_the_entry() {
+    let source = r#"fn main() {
+        // The command layer owns all decisions.
+        std::process::exit(commands::run(env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"),));
+    }"#;
+    assert!(bootstrap_only(source));
+    for statement in [
+        "let _tax = 20 * 25 / 100;",
+        r#"let _fast = std::env::var("MODE").is_ok();"#,
+        "return;",
+    ] {
+        assert!(!bootstrap_only(&source.replacen(
+            '{',
+            &format!("{{ {statement}"),
+            1
+        )));
+    }
+    assert!(!bootstrap_only(
+        &source.replace("CARGO_BIN_NAME", "CARGO_PKG_VERSION")
+    ));
+    assert!(!bootstrap_only(&source.replace("));", ") + 1);")));
+}
+
+// Compare syntax, including the exit expression and both identity arguments.
+// Crate documentation does not participate in startup.
+fn bootstrap_only(source: &str) -> bool {
+    let Ok(mut actual) = syn::parse_file(source) else {
+        return false;
+    };
+    actual.attrs.retain(|attr| !attr.path().is_ident("doc"));
+    let expected: syn::File = syn::parse_quote! {
+        fn main() {
+            std::process::exit(commands::run(
+                env!("CARGO_BIN_NAME"),
+                env!("CARGO_PKG_VERSION"),
+            ));
+        }
+    };
+    actual == expected
+}
