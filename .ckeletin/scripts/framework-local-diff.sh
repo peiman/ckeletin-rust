@@ -42,7 +42,7 @@ fi
 
 if [ ! -f .ckeletin/VERSION ]; then
     echo "Error: .ckeletin/VERSION is missing."
-    printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"unknown_version","from":"","to":null,"committed":false,"discarded":false}\n'
+    printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"unknown_version","from":"","to":null,"kept":false,"committed":false,"discarded":false}\n'
     exit 1
 fi
 
@@ -62,7 +62,7 @@ fi
 
 emit_stopped() {
     # reason is one of the fixed tokens uncommitted, unknown_version, local_difference.
-    printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"%s","from":"%s","to":null,"committed":false,"discarded":false}\n' \
+    printf 'CKELETIN_UPDATE_RESULT={"status":"stopped","reason":"%s","from":"%s","to":null,"kept":false,"committed":false,"discarded":false}\n' \
         "$1" "$FROM"
 }
 
@@ -93,9 +93,7 @@ fi
 if ! git remote | grep -qx ckeletin-upstream; then
     git remote add ckeletin-upstream "$upstream_url"
 fi
-git fetch --quiet --no-tags ckeletin-upstream HEAD
-
-if ! git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
+if ! git fetch --quiet --no-tags ckeletin-upstream HEAD || ! git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
     echo "Error: the upstream default branch is not available."
     if [ "$mode" = "dry-run" ]; then
         write_marker false

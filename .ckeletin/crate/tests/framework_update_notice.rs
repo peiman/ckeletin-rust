@@ -291,6 +291,7 @@ fn json_check_reports_current_latest_and_availability() {
         &downstream,
         &["remote", "rename", "origin", "ckeletin-upstream"],
     );
+    git(&upstream, &["switch", "-c", "stable"]);
     bump(&upstream, "0.2.10");
 
     let out = run_script(

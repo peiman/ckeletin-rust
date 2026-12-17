@@ -115,6 +115,9 @@ if ! git remote get-url ckeletin-upstream > /dev/null 2>&1; then
     exit 0
 fi
 
+# Keep the advertised default branch for throttled notices without
+# overwriting FETCH_HEAD or relying on a possibly stale main branch.
+notice_ref=refs/ckeletin/notice
 should_fetch=1
 if [ "$mode" = "notice" ]; then
     # Outside the framework tree. A stamp inside .ckeletin/ is a dirty
@@ -145,7 +148,7 @@ if [ "$should_fetch" -eq 1 ]; then
         TIMEOUT="gtimeout 5"
     fi
     # shellcheck disable=SC2086
-    if $TIMEOUT git fetch ckeletin-upstream main --quiet > /dev/null 2>&1; then
+    if $TIMEOUT git fetch --quiet --no-tags --no-write-fetch-head ckeletin-upstream "+HEAD:$notice_ref" > /dev/null 2>&1; then
         fetched=1
     fi
     if [ "$mode" = "notice" ]; then
@@ -154,7 +157,7 @@ if [ "$should_fetch" -eq 1 ]; then
             echo "${NOW:-0}" > "$STAMP" 2> /dev/null || true
         fi
     fi
-elif git rev-parse --verify --quiet ckeletin-upstream/main > /dev/null 2>&1; then
+elif git rev-parse --verify --quiet "$notice_ref" > /dev/null 2>&1; then
     fetched=1
 fi
 
@@ -168,7 +171,9 @@ if [ "$fetched" -ne 1 ]; then
     exit 0
 fi
 
-REMOTE=$(git show "ckeletin-upstream/main:.ckeletin/VERSION" 2> /dev/null | tr -d '[:space:]' || true)
+# Use a commit ID so Git Bash does not rewrite a ref containing slashes.
+rev=$(git rev-parse --verify --quiet "$notice_ref" 2> /dev/null || true)
+REMOTE=$(git show "${rev}:.ckeletin/VERSION" 2> /dev/null | tr -d '[:space:]' || true)
 available=false
 if semver_is_newer "$REMOTE" "$LOCAL"; then
     available=true
@@ -184,7 +189,7 @@ if [ "$available" = "true" ]; then
     echo "Run: just ckeletin-update"
     # The note is the step for this upstream tree. Text only: the JSON
     # object stays current, latest, and update_available.
-    note=$(git show "ckeletin-upstream/main:.ckeletin/UPDATE_NOTE" 2> /dev/null || true)
+    note=$(git show "${rev}:.ckeletin/UPDATE_NOTE" 2> /dev/null || true)
     if [ -n "$(printf '%s' "$note" | tr -d '[:space:]')" ]; then
         printf '\n%s\n' "$note"
     fi

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Update checks follow the upstream default branch. The JSON update result distinguishes keeping a replacement from committing it and reports the installed version on a stop.
+
 - Keep an update’s commit and options out of child checks that run updates in other repositories.
 
 - Updates, dry runs and compatibility checks now follow the upstream default branch even when an older `main` branch still exists.
