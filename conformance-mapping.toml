@@ -59,11 +59,10 @@ violation_tests = ["crates/infrastructure/tests/violations/infra_imports_domain.
 [requirements.CKSPEC-ARCH-006]
 title = "Entry point minimality"
 status = "declared"
-enforcement_level = "honor-system"
-evidence = "crates/cli/src/main.rs passes the binary name and package version to commands::run and exits with its return code. Entry minimality remains subject to review."
-checks = []
-violation_tests = []
-violation_evidence = "The Cargo metadata test checks dependency direction and target types. A reviewer must assess what the entry function does."
+enforcement_level = "test"
+evidence = "The entry test compares the syntax of crates/cli/src/main.rs with the command call, binary identity arguments and exit forwarding. The command implementation still needs review."
+checks = ["cargo test --locked -p cli --test entry_boundary"]
+violation_tests = ["crates/cli/tests/entry_boundary.rs"]
 
 [requirements.CKSPEC-ARCH-007]
 title = "Package location enforcement"

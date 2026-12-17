@@ -18,3 +18,4 @@ predicates = { workspace = true }
 tempfile = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.11"
+syn = { version = "2", features = ["full", "extra-traits"] }
