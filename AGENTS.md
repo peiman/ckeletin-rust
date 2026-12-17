@@ -140,14 +140,14 @@ feedback, 2026-06-10 — agent-chat and ioguard both ship this shape.)
 | Run clippy | `just ckeletin-clippy` |
 | License/advisory check | `just ckeletin-deny` |
 | Outdated direct deps (informational) | `just outdated` (alias for `just ckeletin-outdated`; needs `cargo install cargo-outdated --locked`; CI tool pins in ci.yml are NOT covered) |
-| Coverage (85% min) | `just coverage` |
+| Line and statement coverage (85% each) | `just coverage` |
 | Build release binary | `just build` |
 | Framework environment report | `just ckeletin-doctor` |
 | Framework environment report (JSON) | `just ckeletin-doctor json` |
 | Run single crate tests | `cargo test -p domain` |
 | Run specific test | `cargo test -p ckeletin --lib output::tests::envelope_success` |
 
-**`just check` is the single gateway.** It runs fmt, clippy, test, deny, health, and the health-lock regression — the same checks in CI and locally (SSOT). Run it before every commit.
+**`just check` is the single gateway.** It runs fmt, clippy, test, coverage, deny, health, and the health-lock regression — the same checks in CI and locally (SSOT). Run it before every commit.
 
 **Per commit.** `git rebase --exec 'just check'` runs the full gate on every commit you rewrite. CI does not repeat that cost: a pull request runs fmt, clippy, `cargo check --workspace --all-targets`, and `just ckeletin-deny-history` (licenses, bans, sources) on each commit. Advisories are checked on the pull request tip by `just check`, not on each historical commit.
 
@@ -262,7 +262,7 @@ The executable passes its own `CARGO_BIN_NAME` and `CARGO_PKG_VERSION` to `comma
 - **Unit tests:** `#[cfg(test)] mod tests` in each source file
 - **Violation tests:** `trybuild` compile-fail tests in `crates/*/tests/`
 - **Integration tests:** `assert_cmd` in `crates/cli/tests/cli.rs`
-- **Coverage:** `just coverage` (85% minimum, CKSPEC-TEST-002)
+- **Coverage:** `just check` runs `just coverage` (85% each for statements and lines, CKSPEC-TEST-002). Run `cargo install cargo-llvm-cov --version 0.8.7 --locked`.
 - **No mock frameworks.** Use writer injection (pass `&mut dyn Write`) or simple test doubles.
 - **Fuzz target (`fuzz_ping`):** a bolero-based generative test under `crates/domain/tests/fuzz_ping.rs`. This is a pedagogical worked example showing the bolero harness pattern for stable-toolchain generative testing. The production `ping` type is trivial, so this target serves as a template — not a meaningful guard for the shipped type itself.
 

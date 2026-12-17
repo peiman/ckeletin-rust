@@ -158,6 +158,9 @@ jobs:
       - name: Install cargo-deny
         run: cargo install cargo-deny --version 0.19.8 --locked
 
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --version 0.8.7 --locked
+
       # SSOT: `just check` is the single gateway.
       # Same checks run locally (lefthook + just) and in CI.
       # If you add a check, add it to Justfile — CI picks it up automatically.
@@ -234,6 +237,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --version 0.8.7 --locked
+
       - uses: peiman/ckeletin/.github/actions/consumer@dcc6dbbfccab5c4c506fa959b7c7b86479c2afcf
 
       - name: Remove job temp folder
@@ -293,8 +299,7 @@ jobs:
 
   coverage:
     name: Coverage (85% min)
-    # CKSPEC-TEST-002: the 85% threshold must gate the pipeline. `just coverage`
-    # is too heavy for the local `just check` loop, so it gates here in CI.
+    # Keep the standalone coverage check alongside the standard validation pipeline.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:

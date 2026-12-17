@@ -31,7 +31,7 @@ ckeletin-rust is an AI-first Rust CLI framework. The architecture is a Cargo wor
 - **The compiler is the architecture check** — domain may depend on serde only. Infrastructure re-exports the framework. Only the command library and catalog adapter use clap. A wrong import is a compile error, proved by trybuild
 - **Updatable framework** — `.ckeletin/` updates through `just ckeletin-update`. Your crates are not replaced. A local edit under `.ckeletin/` stops the update
 - **Agents read one guide** — `AGENTS.md` is the project guide. `CLAUDE.md` imports it and adds only Claude Code behavior. `just check` is the same gate in a hook and in CI
-- **Ship with confidence** — 85% line coverage, `cargo deny` on the license allow list, and `just check` before every commit
+- **Ship with confidence** — 85% line and statement coverage, `cargo deny` on the license allow list, and `just check` before every commit
 - **One command setup** — `just init my-app` renames the scaffold. Start from a clone
 
 ```bash
@@ -68,7 +68,7 @@ Most scaffolds produce code that AI agents can write *in* but not write *well in
 AGENTS.md          → Universal project guide (any AI assistant)
 CLAUDE.md          → Claude Code-specific behavioral rules
 lefthook.yml       → fmt, clippy, and gitleaks on commit
-just check         → Single gateway: fmt, clippy, test, deny, health
+just check         → Single gateway: fmt, clippy, test, coverage, deny, health
 ```
 
 **`AGENTS.md`** is the project guide every agent reads: commands, where code goes, hard rules, and troubleshooting. Provider files do not restate it.
@@ -206,7 +206,7 @@ Other decisions that travel with the scaffold:
 - **Three streams** — stdout for data, stderr for status, and an audit log file
 - **JSON mode** — `--output json` on every command. The default envelope is the total shape from the spec
 - **License allow list** — `cargo deny` allows MIT, Apache-2.0, BSD, and ISC. A license that is not on the list fails `just check`
-- **Coverage** — `just coverage` fails under 85% line coverage
+- **Coverage** — `just coverage` fails under 85% line and statement coverage
 
 Conformance against the spec is recorded in **[CONFORMANCE.md](CONFORMANCE.md)**. That file is the count and the evidence. This README does not repeat them.
 
@@ -230,6 +230,7 @@ Conformance against the spec is recorded in **[CONFORMANCE.md](CONFORMANCE.md)**
 
 - **Rust**: the channel in `rust-toolchain.toml` (1.96.0). rustup installs it
 - **just**: [casey/just](https://github.com/casey/just)
+- **cargo-deny** and **cargo-llvm-cov** for `just check` (see [coverage](#coverage))
 - **Git**: for version control and the update fetch
 
 ### Build from Source
@@ -294,13 +295,37 @@ A new command touches the domain type, the CLI handler, the clap enum, and an in
 Recipes in the root `Justfile` are the same ones CI runs:
 
 ```bash
-just check     # fmt, clippy, test, deny, health (before every commit)
+just check     # fmt, clippy, test, coverage, deny, health (before every commit)
 just test      # cargo test --workspace
 just fmt       # cargo fmt --all
 just build     # cargo build --release
-just coverage  # 85% line coverage
+just coverage  # 85% line and statement coverage
 just ckeletin-doctor
 ```
+
+### Coverage
+
+Run `cargo install cargo-llvm-cov --version 0.8.7 --locked` for
+`just check` and framework updates that invoke it. The pinned Rust toolchain
+includes `llvm-tools-preview`. Run `just coverage` to check coverage alone.
+
+Both lines and executable statements must reach 85%. The statement check
+parses Rust source and reads execution counts from LLVM's JSON export.
+It counts each initialized `let`, expression statement and statement macro
+once, including nested statements on the same line. A block's final value,
+empty statements, item declarations and uninitialized bindings add no
+executable statement. Macro invocations count at the call site. The first
+mapped region in each statement determines the hit. Unmapped statements
+count as missed, including source for other targets.
+
+The statement denominator covers the workspace packages' `src` trees,
+including the CLI entry and shared runtime. Tests, examples, benches,
+build scripts and the conformance generator are development tools or
+test inputs outside the shipped application. The parser skips functions
+marked `#[test]` and files, modules and functions marked `#[cfg(test)]`.
+The line check also excludes the generator and the coverage tool itself.
+Existing projects own their Justfile and application crates. A framework
+update alone does not install this check.
 
 CI also runs conformance, a secret scan, and the scaffold init smoke test. `just check` does not include the init smoke test. That test is slow and upstream-only.
 
