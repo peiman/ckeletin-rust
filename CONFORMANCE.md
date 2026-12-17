@@ -88,7 +88,7 @@ continues to refine the spec.
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
 | CKSPEC-TEST-001 | Test-driven development | declared | Honor system; git history shows test+impl atomicity |
-| CKSPEC-TEST-002 | Minimum coverage threshold | declared | `just coverage` enforces 85% (cargo-llvm-cov), **gated by the CI coverage job**. Line coverage leaves statement coverage unverified.  the build-time `.ckeletin/conform` generator is a documented exclusion |
+| CKSPEC-TEST-002 | Minimum coverage threshold | declared | `just check` requires 85% of executable statements and 85% of lines. See [coverage scope](README.md#coverage). |
 | CKSPEC-TEST-003 | Dependency injection over mocking | declared | Writer injection in `Output`; zero mock crates in `Cargo.lock` |
 | CKSPEC-TEST-004 | Atomic test commits | declared | Honor system; git history |
 | CKSPEC-TEST-005 | Exercise the candidate in a generated application | declared | Consumer acceptance runs the shared suite against the PR head |
@@ -168,7 +168,7 @@ continues to refine the spec.
 | Code formatting | cargo fmt + lefthook | pre-commit | Full | — | No violation test |
 | Lint standards | clippy -D warnings | pre-commit | Full | — | No violation test |
 | License + advisory scanning | cargo-deny | pre-commit + CI | Full | — | No violation test |
-| Coverage threshold | cargo-llvm-cov 85% | CI | Full | — | conform generator excluded (documented) |
+| Coverage threshold | LLVM regions mapped to source statements and a separate line floor | `just check` and CI | Automated | — | [Scope and exclusions](README.md#coverage) |
 | Conformance completeness (fwd) | `just conform` fail-on-unmapped | CI (script) | Full | `find_unmapped_*` in conform | — |
 | Conformance completeness (rev) | `just conform` fail-on-extra | CI (script) | Full | `find_extra_*` in conform | — |
 | Dangling evidence anchors | `just conform` file/symbol check | CI (script) | Full | `dangling_anchor_*` in conform | — |

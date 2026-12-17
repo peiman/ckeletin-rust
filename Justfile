@@ -4,7 +4,7 @@
 import '.ckeletin/Justfile'
 
 # Single gateway — all checks (CKSPEC-ENF-001)
-check: ckeletin-check test ckeletin-health ckeletin-health-lock
+check: ckeletin-check test coverage ckeletin-health ckeletin-health-lock
     @echo "All checks passed."
 
 # Run tests. cargo-nextest is not the gate: a missing binary and a failed
@@ -16,13 +16,15 @@ test:
 fmt:
     cargo fmt --all
 
-# Run tests with coverage (CKSPEC-TEST-002: 85% minimum).
-# Documented exclusion: the conformance generator (.ckeletin/conform) is
-# build-time tooling, not shipped runtime code, and is excluded from the
-# coverage denominator. Everything else sits at ~99%. CI runs this (see
-# the `coverage` job in .github/workflows/ci.yml) so the threshold gates merges.
+# TEST-002. Preserve the line floor and independently check Rust statements.
+# Exclude the build-time conformance generator and the coverage tool itself.
 coverage:
-    cargo llvm-cov --workspace --ignore-filename-regex '\.ckeletin/conform/' --fail-under-lines 85
+    #!/usr/bin/env bash
+    set -euo pipefail
+    report=$(mktemp)
+    trap 'rm -f "$report"' EXIT
+    cargo llvm-cov --locked --workspace --ignore-filename-regex '(\.ckeletin/conform/|crates/cli/examples/statement_coverage\.rs$)' --fail-under-lines 85 --json --output-path "$report"
+    cargo run --locked --quiet -p cli --example statement_coverage -- "$report"
 
 # Build release binary
 build:
