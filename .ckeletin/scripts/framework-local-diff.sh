@@ -93,10 +93,10 @@ fi
 if ! git remote | grep -qx ckeletin-upstream; then
     git remote add ckeletin-upstream "$upstream_url"
 fi
-git fetch --quiet --no-tags ckeletin-upstream main:refs/remotes/ckeletin-upstream/main
+git fetch --quiet --no-tags ckeletin-upstream HEAD
 
-if ! git rev-parse --verify --quiet ckeletin-upstream/main >/dev/null; then
-    echo "Error: ckeletin-upstream/main is not available."
+if ! git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
+    echo "Error: the upstream default branch is not available."
     if [ "$mode" = "dry-run" ]; then
         write_marker false
         exit 0
@@ -139,7 +139,7 @@ find_introduced_version() {
             printf '%s\n' "$found"
             return 0
         fi
-    done < <(git log --first-parent --format=%H ckeletin-upstream/main)
+    done < <(git log --first-parent --format=%H FETCH_HEAD)
     if [ -n "$found" ]; then
         printf '%s\n' "$found"
     fi
@@ -150,7 +150,7 @@ if [ -z "$baseline" ]; then
     baseline=$(find_introduced_version)
 fi
 if [ -z "$baseline" ]; then
-    echo "Error: no commit on ckeletin-upstream/main has .ckeletin/VERSION ${FROM}."
+    echo "Error: no commit on the upstream default branch has .ckeletin/VERSION ${FROM}."
     if [ "$mode" = "dry-run" ]; then
         write_marker false
         exit 0
