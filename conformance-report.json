@@ -412,13 +412,15 @@
     },
     "CKSPEC-TEST-003": {
       "checks": [
-        "! grep -qiE '(mockall|mockito|wiremock|double)' Cargo.lock"
+        "cargo test --locked -p cli --test mock_dependencies"
       ],
-      "enforcement_level": "script",
-      "evidence": "Writer injection in Output. No mock frameworks in Cargo.lock.",
+      "enforcement_level": "test",
+      "evidence": "Output takes a writer. The lockfile test checks exact package names for mockall, mockito, wiremock and double. Other dependency boundaries need review.",
       "status": "declared",
-      "violation_evidence": "The check fails if a mock-framework crate enters Cargo.lock; the writer-injection pattern (Output takes &mut dyn Write) is the DI mechanism in .ckeletin/crate/src/output.rs.",
-      "violation_tests": []
+      "violation_evidence": null,
+      "violation_tests": [
+        "crates/cli/tests/mock_dependencies.rs"
+      ]
     },
     "CKSPEC-TEST-004": {
       "checks": [],

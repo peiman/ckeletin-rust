@@ -89,7 +89,7 @@ continues to refine the spec.
 |----|-------|--------|----------|
 | CKSPEC-TEST-001 | Test-driven development | declared | Honor system; git history shows test+impl atomicity |
 | CKSPEC-TEST-002 | Minimum coverage threshold | declared | `just check` requires 85% of executable statements and 85% of lines. See [coverage scope](README.md#coverage). |
-| CKSPEC-TEST-003 | Dependency injection over mocking | declared | Writer injection in `Output`; zero mock crates in `Cargo.lock` |
+| CKSPEC-TEST-003 | Dependency injection over mocking | declared | Writer injection in `Output`; `mock_dependencies` checks four exact package names in `Cargo.lock` |
 | CKSPEC-TEST-004 | Atomic test commits | declared | Honor system; git history |
 | CKSPEC-TEST-005 | Exercise the candidate in a generated application | declared | Consumer acceptance runs the shared suite against the PR head |
 
