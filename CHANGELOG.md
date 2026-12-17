@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The workspace test now rejects misplaced Rust files even when Cargo never compiles them.
+
 - New CLIs honor the application’s JSON environment setting when configuration loading fails. An explicit output flag still takes precedence.
 
 - New CLIs audit the first-run log notice after writing it. A closed status stream no longer causes a panic.
