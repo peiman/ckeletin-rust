@@ -88,7 +88,7 @@ run_update_validation() {
         # The import record is written only after this compile succeeds.
         # A record from the previous update still names the tree rollback restored.
         reason_text=$(json_escape "$reason_text")
-        printf 'CKELETIN_UPDATE_RESULT={"status":"compile_failed","from":"%s","to":"%s","committed":false,"rolled_back":true,"reason":"%s","discarded":false}\n' \
+        printf 'CKELETIN_UPDATE_RESULT={"status":"compile_failed","from":"%s","to":"%s","kept":false,"committed":false,"rolled_back":true,"reason":"%s","discarded":false}\n' \
             "$OLD_VERSION" "$NEW_VERSION" "$reason_text"
         exit 1
     fi
@@ -122,7 +122,7 @@ run_update_validation() {
         reason_text=$(bash .ckeletin/scripts/gate-failure-reason.sh "$check_log" || true)
         rm -f "$check_log"
         reason_text=$(json_escape "$reason_text")
-        printf 'CKELETIN_UPDATE_RESULT={"status":"check_failed","from":"%s","to":"%s","committed":false,"rolled_back":false,"reason":"%s","discarded":%s}\n' \
+        printf 'CKELETIN_UPDATE_RESULT={"status":"check_failed","from":"%s","to":"%s","kept":true,"committed":false,"rolled_back":false,"reason":"%s","discarded":%s}\n' \
             "$OLD_VERSION" "$NEW_VERSION" "$reason_text" "$DISCARDED"
         exit 1
     fi
@@ -134,13 +134,17 @@ run_update_validation() {
     if [ "$REQ_COMMIT" = "true" ]; then
         git add -- .ckeletin/ Cargo.lock .ckeletin-imported ':(exclude).ckeletin/cache'
         git commit --only -m "chore: update ckeletin framework from v$OLD_VERSION to v$NEW_VERSION" \
-            -- .ckeletin/ Cargo.lock .ckeletin-imported ':(exclude).ckeletin/cache'
+            -- .ckeletin/ Cargo.lock .ckeletin-imported ':(exclude).ckeletin/cache' || {
+            printf 'CKELETIN_UPDATE_RESULT={"status":"commit_failed","from":"%s","to":"%s","kept":true,"committed":false,"rolled_back":false,"reason":"commit rejected","discarded":%s}\n' \
+                "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+            exit 1
+        }
         COMMITTED=true
     else
         echo "Applied and left uncommitted."
         echo "  git add .ckeletin/ Cargo.lock .ckeletin-imported && git commit --only -m \"chore: update ckeletin framework from v$OLD_VERSION to v$NEW_VERSION\" -- .ckeletin/ Cargo.lock .ckeletin-imported"
         COMMITTED=false
     fi
-    printf 'CKELETIN_UPDATE_RESULT={"status":"updated","from":"%s","to":"%s","committed":%s,"rolled_back":false,"reason":null,"discarded":%s}\n' \
+    printf 'CKELETIN_UPDATE_RESULT={"status":"updated","from":"%s","to":"%s","kept":true,"committed":%s,"rolled_back":false,"reason":null,"discarded":%s}\n' \
         "$OLD_VERSION" "$NEW_VERSION" "$COMMITTED" "$DISCARDED"
 }

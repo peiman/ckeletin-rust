@@ -722,7 +722,22 @@ fn assert_stopped(out: &std::process::Output, reason: &str) -> serde_json::Value
     );
     assert_eq!(result["committed"], false, "{result}");
     assert_eq!(result["discarded"], false, "{result}");
+    assert_eq!(result["kept"], false, "{result}");
     result
+}
+
+#[test]
+fn stopped_updates_report_installed_version() {
+    if !require_just("stopped_updates_report_installed_version") {
+        return;
+    }
+    let fix = update_fixture(Some("2.0.0"));
+    let out = run_just(&fix.consumer, &["ckeletin-update", "missing-ref"]);
+    assert_eq!(assert_stopped(&out, "unknown_ref")["from"], "1.0.0");
+    std::fs::write(fix.consumer.join("Cargo.lock"), "local\n").unwrap();
+    let out = run_just(&fix.consumer, &["ckeletin-update"]);
+    let result = assert_stopped(&out, "local_project_changes");
+    assert_eq!(result["from"], "1.0.0");
 }
 
 /// One extra committed file under `.ckeletin/` is a local difference. The
