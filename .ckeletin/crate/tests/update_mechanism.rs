@@ -1227,6 +1227,24 @@ fn health_names_a_leftover_framework_cache() {
     );
 }
 
+#[test]
+fn update_follows_advertised_head_even_when_main_exists() {
+    if !require_just("update_follows_advertised_head_even_when_main_exists") {
+        return;
+    }
+    let fix = update_fixture(Some("2.0.0"));
+    let url = git(&fix.consumer, &["remote", "get-url", "ckeletin-upstream"]);
+    let upstream = Path::new(&url);
+    git(upstream, &["branch", "stable", "main"]);
+    git(upstream, &["symbolic-ref", "HEAD", "refs/heads/stable"]);
+    git(upstream, &["branch", "-f", "main", "stable~1"]);
+
+    let out = run_just(&fix.consumer, &["ckeletin-update"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{stdout}");
+    assert_eq!(parse_update_result(&stdout)["to"], "2.0.0");
+}
+
 /// A dry run fetches the requested ref and does not download every upstream branch.
 #[test]
 fn dry_run_fetches_only_the_requested_ref() {
@@ -1245,13 +1263,9 @@ fn dry_run_fetches_only_the_requested_ref() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     let combined = format!("{stdout}\n{stderr}");
     assert!(out.status.success(), "dry-run should exit 0\n{combined}");
-    git(
-        &fix.consumer,
-        &[
-            "rev-parse",
-            "--verify",
-            "refs/remotes/ckeletin-upstream/main",
-        ],
+    assert_eq!(
+        git(&fix.consumer, &["rev-parse", "FETCH_HEAD"]),
+        git(Path::new(&upstream), &["rev-parse", "HEAD"])
     );
     let noise = Command::new("git")
         .args([
@@ -1282,7 +1296,7 @@ fn check_failed_reason_includes_the_gate_output() {
     let fix = update_fixture(Some("2.0.0"));
     std::fs::write(
         fix.consumer.join("Justfile"),
-        "import '.ckeletin/Justfile'\n\ncheck:\n    echo 'FAILED failing_gate_marker'\n    exit 1\n",
+        "import '.ckeletin/Justfile'\n\ncheck:\n    test -z \"${CKELETIN_UPDATE_REF:-}\"\n    echo 'FAILED failing_gate_marker'\n    exit 1\n",
     )
     .unwrap();
     commit_all(&fix.consumer, "fail the project check");
@@ -1335,6 +1349,8 @@ fn check_failed_reason_includes_the_gate_output() {
         .env_remove("CKELETIN_UPDATE_OLD_VERSION")
         .env_remove("CKELETIN_UPDATE_DISCARDED")
         .env_remove("CKELETIN_UPDATE_COMMIT")
+        .env_remove("CKELETIN_UPDATE_REF")
+        .env_remove("CKELETIN_UPDATE_CONTINUED")
         .output()
         .unwrap_or_else(|e| panic!("continue failed to spawn: {e}"));
     let again_out = format!(

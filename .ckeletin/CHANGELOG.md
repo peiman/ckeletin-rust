@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Keep an update’s commit and options out of child checks that run updates in other repositories.
+
+- Updates, dry runs and compatibility checks now follow the upstream default branch even when an older `main` branch still exists.
+
 - Human results are formatted once so the audit log records the same value the user saw, even when formatting depends on changing state.
 
 - Human version output now says (tree unknown) when Git metadata is missing, matching the JSON dirty field.

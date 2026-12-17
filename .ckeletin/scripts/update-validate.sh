@@ -65,6 +65,11 @@ resolve_update_request() {
 
 run_update_validation() {
     resolve_update_request || exit 1
+    # The handoff belongs to this project. A nested check may run another
+    # updater in a repository that does not contain this commit.
+    local imported_ref=${CKELETIN_UPDATE_REF:-}
+    unset CKELETIN_UPDATE_REF CKELETIN_UPDATE_CONTINUED CKELETIN_UPDATE_OLD_VERSION
+    unset CKELETIN_UPDATE_DISCARDED CKELETIN_UPDATE_COMMIT
     NEW_VERSION=$(tr -d '[:space:]' < .ckeletin/VERSION)
 
     compile_log=$(mktemp)
@@ -90,8 +95,10 @@ run_update_validation() {
     rm -f "$compile_log"
 
     # The compile succeeded, so this tree is what a later update compares against.
-    if [ -n "${CKELETIN_UPDATE_REF:-}" ]; then
-        git rev-parse "${CKELETIN_UPDATE_REF}^{commit}" > .ckeletin-imported
+    if [ -n "$imported_ref" ]; then
+        local revision
+        revision=$(git rev-parse --verify "${imported_ref}^{commit}")
+        printf '%s\n' "$revision" > .ckeletin-imported
     fi
 
     check_log=$(mktemp)

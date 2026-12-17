@@ -312,14 +312,14 @@ ckeletin-check-update format="text":
 # discard_local=true discards a committed local difference. It does not
 # discard uncommitted changes. commit=false applies the tree and prints
 # CKELETIN_UPDATE_RESULT without committing.
-ckeletin-update version="main" discard_local="false" commit="true":
+ckeletin-update version="HEAD" discard_local="false" commit="true":
     #!/usr/bin/env bash
     set -euo pipefail
     # just passes recipe arguments by position. A `name=value` token lands in
     # whichever slot it was typed into, not in the parameter of that name.
     # `just ckeletin-update v1.0.0 true false` sets all three.
-    # `just ckeletin-update discard_local=true` follows main and discards.
-    # `just ckeletin-update commit=false` follows main and does not commit.
+    # `just ckeletin-update discard_local=true` follows the upstream default and discards.
+    # `just ckeletin-update commit=false` follows the upstream default and does not commit.
     REQ_VERSION="{{version}}"
     REQ_DISCARD="{{discard_local}}"
     REQ_COMMIT="{{commit}}"
@@ -331,7 +331,7 @@ ckeletin-update version="main" discard_local="false" commit="true":
         esac
     done
     case "$REQ_VERSION" in
-        discard_local=true | commit=false | commit=true) REQ_VERSION=main ;;
+        discard_local=true | commit=false | commit=true) REQ_VERSION=HEAD ;;
     esac
     if [ "$REQ_DISCARD" != "true" ]; then
         REQ_DISCARD=false
@@ -366,17 +366,10 @@ ckeletin-update version="main" discard_local="false" commit="true":
     if ! git remote | grep -q ckeletin-upstream; then
         git remote add ckeletin-upstream {{ckeletin_upstream_url}}
     fi
-    git fetch --quiet --no-tags ckeletin-upstream main:refs/remotes/ckeletin-upstream/main
-    # Resolve the ref: branch refs live under refs/remotes/ckeletin-upstream/;
-    # tags must be fetched explicitly and accessed via FETCH_HEAD.
-    if [ "$REQ_VERSION" = "main" ]; then
-        CHECKOUT_REF="ckeletin-upstream/main"
-    else
-        git fetch --quiet ckeletin-upstream "$REQ_VERSION"
-        CHECKOUT_REF="FETCH_HEAD"
-    fi
+    git fetch --quiet --no-tags ckeletin-upstream "$REQ_VERSION"
+    CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
     # Only skip an exact replay. A different commit can carry the same VERSION.
-    candidate=$(git rev-parse --verify "${CHECKOUT_REF}^{commit}")
+    candidate="$CHECKOUT_REF"
     if [ -f .ckeletin-imported ] && [ "$(cat .ckeletin-imported)" = "$candidate" ] && \
         git diff --quiet HEAD "$candidate" -- .ckeletin/; then
         echo "Framework is already up to date."
@@ -420,7 +413,7 @@ ckeletin-update-continue:
     run_update_validation
 
 # Preview update without applying. A local difference is printed. Nothing is modified.
-ckeletin-update-dry-run version="main":
+ckeletin-update-dry-run version="HEAD":
     #!/usr/bin/env bash
     set -euo pipefail
     bash .ckeletin/scripts/report-hook-drift.sh
@@ -437,15 +430,8 @@ ckeletin-update-dry-run version="main":
     if ! git remote | grep -q ckeletin-upstream; then
         git remote add ckeletin-upstream {{ckeletin_upstream_url}}
     fi
-    git fetch --quiet --no-tags ckeletin-upstream main:refs/remotes/ckeletin-upstream/main
-    # Tag resolution: branches live under refs/remotes/ckeletin-upstream/; tags
-    # must be fetched explicitly.
-    if [ "{{version}}" = "main" ]; then
-        CHECKOUT_REF="ckeletin-upstream/main"
-    else
-        git fetch --quiet ckeletin-upstream "{{version}}"
-        CHECKOUT_REF="FETCH_HEAD"
-    fi
+    git fetch --quiet --no-tags ckeletin-upstream "{{version}}"
+    CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
     note=$(git show "${CHECKOUT_REF}:.ckeletin/UPDATE_NOTE" 2> /dev/null || true)
     if [ -n "$(printf '%s' "$note" | tr -d '[:space:]')" ]; then
         printf '\n%s\n' "$note"
@@ -463,7 +449,7 @@ ckeletin-update-dry-run version="main":
 # are referenced by name, not an embedded module path. Mirrors ckeletin-go's
 # `task ckeletin:update:check-compatibility`.
 # Check if the available framework update passes `just check` against your code (no changes kept)
-ckeletin-update-check-compatibility version="main":
+ckeletin-update-check-compatibility version="HEAD":
     #!/usr/bin/env bash
     set -euo pipefail
     bash .ckeletin/scripts/report-hook-drift.sh
@@ -480,13 +466,8 @@ ckeletin-update-check-compatibility version="main":
     if ! git remote | grep -q ckeletin-upstream; then
         git remote add ckeletin-upstream {{ckeletin_upstream_url}}
     fi
-    git fetch --quiet --no-tags ckeletin-upstream main:refs/remotes/ckeletin-upstream/main
-    if [ "{{version}}" = "main" ]; then
-        CHECKOUT_REF="ckeletin-upstream/main"
-    else
-        git fetch --quiet ckeletin-upstream "{{version}}"
-        CHECKOUT_REF="FETCH_HEAD"
-    fi
+    git fetch --quiet --no-tags ckeletin-upstream "{{version}}"
+    CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
     if [ -z "$(git diff --stat HEAD "$CHECKOUT_REF" -- .ckeletin/)" ]; then
         echo "Framework is already up to date — nothing to check."
         exit 0
@@ -498,7 +479,7 @@ ckeletin-update-check-compatibility version="main":
     # Keep both the user's index and the working files out of the preview.
     # A local shared clone gives the gate normal repository metadata without
     # copying the object store. Overlay current files, including untracked work.
-    candidate=$(git rev-parse --verify "$CHECKOUT_REF^{commit}")
+    candidate="$CHECKOUT_REF"
     preview=$(mktemp -d)
     trap 'rm -rf "$preview"' EXIT
     git clone --quiet --shared --no-checkout . "$preview/project"
