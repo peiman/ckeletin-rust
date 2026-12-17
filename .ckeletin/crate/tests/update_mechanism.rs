@@ -1296,7 +1296,7 @@ fn check_failed_reason_includes_the_gate_output() {
     let fix = update_fixture(Some("2.0.0"));
     std::fs::write(
         fix.consumer.join("Justfile"),
-        "import '.ckeletin/Justfile'\n\ncheck:\n    echo 'FAILED failing_gate_marker'\n    exit 1\n",
+        "import '.ckeletin/Justfile'\n\ncheck:\n    test -z \"${CKELETIN_UPDATE_REF:-}\"\n    echo 'FAILED failing_gate_marker'\n    exit 1\n",
     )
     .unwrap();
     commit_all(&fix.consumer, "fail the project check");
@@ -1349,6 +1349,8 @@ fn check_failed_reason_includes_the_gate_output() {
         .env_remove("CKELETIN_UPDATE_OLD_VERSION")
         .env_remove("CKELETIN_UPDATE_DISCARDED")
         .env_remove("CKELETIN_UPDATE_COMMIT")
+        .env_remove("CKELETIN_UPDATE_REF")
+        .env_remove("CKELETIN_UPDATE_CONTINUED")
         .output()
         .unwrap_or_else(|e| panic!("continue failed to spawn: {e}"));
     let again_out = format!(
