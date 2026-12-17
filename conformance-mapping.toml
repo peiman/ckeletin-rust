@@ -199,11 +199,10 @@ violation_tests = ["crates/cli/examples/statement_coverage.rs"]
 [requirements.CKSPEC-TEST-003]
 title = "Dependency injection over mocking"
 status = "declared"
-enforcement_level = "script"
-evidence = "Writer injection in Output. No mock frameworks in Cargo.lock."
-checks = ["! grep -qiE '(mockall|mockito|wiremock|double)' Cargo.lock"]
-violation_tests = []
-violation_evidence = "The check fails if a mock-framework crate enters Cargo.lock; the writer-injection pattern (Output takes &mut dyn Write) is the DI mechanism in .ckeletin/crate/src/output.rs."
+enforcement_level = "test"
+evidence = "Output takes a writer. The lockfile test checks exact package names for mockall, mockito, wiremock and double. Other dependency boundaries need review."
+checks = ["cargo test --locked -p cli --test mock_dependencies"]
+violation_tests = ["crates/cli/tests/mock_dependencies.rs"]
 
 [requirements.CKSPEC-TEST-004]
 title = "Atomic test commits"
