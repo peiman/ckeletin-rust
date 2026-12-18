@@ -351,7 +351,7 @@ jobs:
     # CKSPEC-ENF-005/006/007: validate the conformance mapping covers every spec
     # requirement (against the committed vendored snapshot — hermetic, no
     # network), run each mapped check, and emit feedback signals.
-    if: github.event_name != 'schedule'
+    if: github.repository == 'peiman/ckeletin-rust' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - name: Prepare job temp folder

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- New applications keep the layer guide and get their own README and project identity. The reference showcase, conformance claims and conformance setup stay upstream. Releases still check the application version against its tag.
+
 - Exclude nested checkouts and workspaces from scaffold and audit path checks. New projects list Cargo workspace members explicitly. Add new layer crates to the root members list. Existing projects using the crates glob should list their own members too.
 
 - Update checks follow the upstream default branch. The JSON update result distinguishes keeping a replacement from committing it and reports the installed version on a stop.

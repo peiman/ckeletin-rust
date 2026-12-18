@@ -154,7 +154,23 @@ fn init_produces_committed_compilable_project() {
     // reference-impl truth as its own. Generated conformance evidence
     // (regenerable; `just conform` no-ops in a consumer) and framework
     // working-docs must be gone after init.
+    for rel in ["README.md", "AGENTS.md", "CLAUDE.md"] {
+        let doc = std::fs::read_to_string(project_dir.join(rel)).unwrap();
+        assert!(doc.lines().next().unwrap().contains("testproject"), "{rel}");
+        assert!(!doc.contains("CONFORMANCE.md"), "{rel}");
+    }
+    let guide = std::fs::read_to_string(project_dir.join("AGENTS.md")).unwrap();
+    assert!(guide.contains("Adding a New Command") && guide.contains("just check"));
+    let release =
+        std::fs::read_to_string(project_dir.join(".github/workflows/release.yml")).unwrap();
+    assert!(
+        release
+            .contains("if: github.repository == 'peiman/ckeletin-rust'\n        run: just conform")
+    );
+    assert!(release.contains("Verify tag matches CARGO_PKG_VERSION"));
     for rel in [
+        "SHOWCASE.md",
+        "logo/ckeletin-rust-banner.png",
         "CONFORMANCE.md",
         "conformance-mapping.toml",
         "conformance-report.json",
