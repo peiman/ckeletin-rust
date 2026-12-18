@@ -2,7 +2,7 @@
 # Used by `just conform` to generate the conformance report.
 # Format agreed between ckeletin-go and ckeletin-rust architects.
 
-spec_version = "0.17.0"
+spec_version = "0.17.1"
 
 # ═══════════════════════════════════════════════════════════════
 # Architecture (CKSPEC-ARCH-001 through CKSPEC-ARCH-007)
@@ -169,11 +169,10 @@ violation_evidence = "Unit tests report_projection_is_deterministic / sync_check
 [requirements.CKSPEC-ENF-011]
 title = "Tooling robustness to nested checkouts"
 status = "declared"
-enforcement_level = "structural"
-evidence = "Rust's tree-walking scanners are bounded target-collectors, not recursive walks, so they cannot descend into nested checkouts (git worktrees, vendored copies): the scaffold scanner in .ckeletin/crate/src/scaffold_scan.rs collects a fixed set (named root manifests, the workflows directory, and each layer crate's manifest) with no recursion; the conform tool does no file walk; cargo builds only workspace members. Immune by construction."
-checks = []
-violation_tests = []
-violation_evidence = "Structural: .ckeletin/crate/src/scaffold_scan.rs collect_scan_targets is a bounded collector (no recursion, no WalkDir) — descent into a nested checkout is impossible by construction; .ckeletin/conform/src/main.rs does no tree walk. Covered by scaffold_scan unit tests asserting the collected target set."
+enforcement_level = "test"
+evidence = "Explicit Cargo members keep nested checkouts out of workspace builds. Scaffold and audit-path tests challenge nested projects alongside owned sources. Other tooling remains unverified."
+checks = ["cargo test -p ckeletin --test scaffold_leftover_guard --test doctor"]
+violation_tests = [".ckeletin/crate/tests/scaffold_leftover_guard.rs", ".ckeletin/crate/tests/doctor.rs"]
 
 # ═══════════════════════════════════════════════════════════════
 # Testing (CKSPEC-TEST-001 through CKSPEC-TEST-005)
