@@ -167,6 +167,8 @@ fn init_produces_committed_compilable_project() {
         release
             .contains("if: github.repository == 'peiman/ckeletin-rust'\n        run: just conform")
     );
+    assert!(release.contains("!(github.repository == 'peiman/ckeletin-rust')"));
+    assert!(release.contains("Reference conformance verified nothing"));
     assert!(release.contains("Verify tag matches CARGO_PKG_VERSION"));
     for rel in [
         "SHOWCASE.md",

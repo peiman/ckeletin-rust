@@ -59,8 +59,14 @@ jobs:
           curl -fsSL --retry 3 https://raw.githubusercontent.com/peiman/ckeletin/main/spec/requirements.json | cmp conformance/requirements.json -
 
       - name: Conformance gate (must be green to release)
+        env:
+          CKELETIN_REQUIRE_REFERENCE: "1"
         if: github.repository == 'peiman/ckeletin-rust'
         run: just conform
+
+      - name: Identify a derived release
+        if: "!(github.repository == 'peiman/ckeletin-rust')"
+        run: echo "Derived project $GITHUB_REPOSITORY. Reference conformance verified nothing."
 
       # Tag-version reconciliation gate: the pushed tag (vX.Y.Z) must equal the
       # cli package's CARGO_PKG_VERSION baked into the binary. Prevents the
