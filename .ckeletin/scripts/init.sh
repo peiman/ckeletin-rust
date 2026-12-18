@@ -141,9 +141,30 @@ CHANGELOG
 #     Framework-owned `.ckeletin/` and consumer-owned `ckeletin-project.toml` are
 #     deliberately KEPT. `rm -f`/`rm -rf` are no-ops if an artifact is absent.
 echo "Stripping upstream-only conformance evidence and framework working-docs..."
-rm -f CONFORMANCE.md conformance-mapping.toml conformance-report.json
+rm -f CONFORMANCE.md conformance-mapping.toml conformance-report.json SHOWCASE.md
+rm -f logo/ckeletin-rust-banner.png logo/ckeletin-rust-logo-large.png
 rm -rf conformance docs
 rm -f code-review-*.md consumer-feedback-*.md dogfooding-feedback-*.md
+
+# 5c. Keep the application guide, replacing the reference project's identity
+# and maintainer instructions. These files belong to the consumer after init.
+{
+    printf '# %s\n\n' "$NAME"
+    cat <<'README'
+Run `cargo run -p cli -- --help` to explore this CLI. Use `just check` to
+validate changes. The worked example lives in `crates/domain/src/ping.rs`.
+
+See [AGENTS.md](AGENTS.md) for the application layout. Register new layer
+crates in both `Cargo.toml` and `ckeletin-project.toml`. Framework updates
+replace `.ckeletin/` and leave your application code and guides in place.
+
+[![Built with ckeletin-rust](logo/built-with-ckeletin-rust.svg)](https://github.com/peiman/ckeletin-rust)
+README
+} > README.md
+
+sedi "1s/ckeletin-rust/$NAME/" CLAUDE.md
+sedi "1s/ckeletin-rust/$NAME/;s|^\*\*ckeletin-rust\*\* is a Rust CLI scaffold.*|**$NAME** is a Rust CLI application. The Cargo workspace separates the layers described below.|;s/CKELETIN_JSON/${UPPER_NAME}_JSON/g" AGENTS.md
+sedi '/^| `just conform/d' AGENTS.md
 
 # 6. Verify — compile ALL targets (lib, bin, AND tests) BEFORE resetting git
 #    history. Destroying git history and then failing is far worse than failing

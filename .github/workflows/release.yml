@@ -2,7 +2,7 @@ name: Release
 
 # CKSPEC-ENF-009: no release proceeds while conformance fails.
 #
-# The `publish` job is gated on `conform` (needs:), which re-runs the full
+# All releases check tag identity. Only the reference repository runs the full
 # hermetic conformance gate — completeness, the ENF-008 anchoring check, the
 # ENF-010 report sync-check, and every mapped check. A red gate blocks the
 # release; a green one lets `publish` build and attach the binary.
@@ -48,6 +48,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.96.0
 
       - name: Install just
+        if: github.repository == 'peiman/ckeletin-rust'
         run: cargo install just --version "$(tr -d '[:space:]' < .github/JUST_VERSION)" --locked
 
       - name: Verify the reference manifest against the current spec
@@ -58,6 +59,7 @@ jobs:
           curl -fsSL --retry 3 https://raw.githubusercontent.com/peiman/ckeletin/main/spec/requirements.json | cmp conformance/requirements.json -
 
       - name: Conformance gate (must be green to release)
+        if: github.repository == 'peiman/ckeletin-rust'
         run: just conform
 
       # Tag-version reconciliation gate: the pushed tag (vX.Y.Z) must equal the
