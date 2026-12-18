@@ -19,7 +19,7 @@
 //! - Root `Justfile`
 //! - `lefthook.yml`
 //! - Root `Cargo.toml`
-//! - `crates/**/Cargo.toml` (recursive)
+//! - `crates/<name>/Cargo.toml` outside nested projects
 //! - `deny.toml`
 //!
 //! ## Exclusions within scanned lines
@@ -89,6 +89,22 @@ fn is_upstream_repo(workspace_root: &Path) -> bool {
     }
 }
 
+// A linked worktree has a .git file instead of a directory.
+fn owned_directory(path: &Path) -> bool {
+    path.is_dir()
+        && !path.is_symlink()
+        && [".git", ".cargo-checksum.json"]
+            .iter()
+            .all(|marker| path.join(marker).symlink_metadata().is_err())
+}
+
+fn nested_workspace(manifest: &Path) -> bool {
+    std::fs::read_to_string(manifest)
+        .ok()
+        .and_then(|text| text.parse::<toml::Table>().ok())
+        .is_some_and(|table| table.contains_key("workspace"))
+}
+
 /// Collect all functional files to scan under `workspace_root`.
 /// Never includes anything under `.ckeletin/`.
 fn collect_scan_targets(workspace_root: &Path) -> Vec<PathBuf> {
@@ -97,34 +113,38 @@ fn collect_scan_targets(workspace_root: &Path) -> Vec<PathBuf> {
     // Root-level singletons.
     for name in &["Cargo.toml", "Justfile", "lefthook.yml", "deny.toml"] {
         let p = workspace_root.join(name);
-        if p.exists() {
+        if p.is_file() && !p.is_symlink() {
             targets.push(p);
         }
     }
 
     // .github/workflows/*.yml
     let workflows_dir = workspace_root.join(".github").join("workflows");
-    if workflows_dir.is_dir()
+    if owned_directory(&workspace_root.join(".github"))
+        && owned_directory(&workflows_dir)
         && let Ok(entries) = std::fs::read_dir(&workflows_dir)
     {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().is_some_and(|e| e == "yml") {
+            if !path.is_symlink() && path.extension().is_some_and(|e| e == "yml") {
                 targets.push(path);
             }
         }
     }
 
-    // crates/**/Cargo.toml (recursive, depth-2: crates/<name>/Cargo.toml)
+    // Inspect project crates, including newly added layers.
     let crates_dir = workspace_root.join("crates");
-    if crates_dir.is_dir()
+    if owned_directory(&crates_dir)
         && let Ok(entries) = std::fs::read_dir(&crates_dir)
     {
         for entry in entries.flatten() {
             let crate_dir = entry.path();
-            if crate_dir.is_dir() {
+            if owned_directory(&crate_dir) {
                 let cargo_toml = crate_dir.join("Cargo.toml");
-                if cargo_toml.exists() {
+                if cargo_toml.is_file()
+                    && !cargo_toml.is_symlink()
+                    && !nested_workspace(&cargo_toml)
+                {
                     targets.push(cargo_toml);
                 }
             }

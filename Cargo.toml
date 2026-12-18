@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*", ".ckeletin/crate", ".ckeletin/conform", ".ckeletin/catalog-clap"]
+members = ["crates/cli", "crates/commands", "crates/domain", "crates/infrastructure", ".ckeletin/crate", ".ckeletin/conform", ".ckeletin/catalog-clap"]
 resolver = "2"
 
 [workspace.package]

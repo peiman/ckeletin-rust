@@ -387,3 +387,28 @@ fn this_repos_real_tree_has_no_scaffold_leftovers() {
         }
     }
 }
+
+#[test]
+fn nested_targets_do_not_hide_owned_leftovers() {
+    let identity = "[package]\nname = \"ckeletin-rust\"\n";
+    let ws = make_fixture(&[
+        ("Cargo.toml", "[workspace]\n"),
+        ("crates/linked/.git", "gitdir: ../metadata\n"),
+        ("crates/linked/Cargo.toml", identity),
+        ("crates/private/.git/HEAD", "ref: refs/heads/main\n"),
+        ("crates/private/Cargo.toml", identity),
+        (
+            "crates/archive/Cargo.toml",
+            "[workspace]\n[package]\nname = \"ckeletin-rust\"\n",
+        ),
+        (".github/workflows/.git", "gitdir: ../../metadata\n"),
+        (".github/workflows/ci.yml", "name: ckeletin-rust\n"),
+        ("crates/cli/Cargo.toml", identity),
+    ]);
+    let scaffold_scan::ScanOutcome::Leftovers(hits) = scaffold_scan::scan_for_leftovers(ws.path())
+    else {
+        panic!("owned crate must be scanned");
+    };
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert!(hits[0].contains("cli"));
+}

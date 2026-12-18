@@ -290,6 +290,18 @@ fn check_public_import(project: &std::path::Path) {
         cases.join("public_imports_cli.rs"),
     )
     .unwrap();
+    let workspace = project.join("Cargo.toml");
+    let source = std::fs::read_to_string(&workspace).unwrap();
+    let mut cargo: toml::Table = source.parse().unwrap();
+    cargo
+        .get_mut("workspace")
+        .unwrap()
+        .get_mut("members")
+        .unwrap()
+        .as_array_mut()
+        .unwrap()
+        .push("crates/shared".into());
+    std::fs::write(workspace, toml::to_string(&cargo).unwrap()).unwrap();
     let settings = project.join("ckeletin-project.toml");
     let config = std::fs::read_to_string(&settings).unwrap();
     std::fs::write(
