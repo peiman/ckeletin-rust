@@ -134,10 +134,9 @@ violation_evidence = "Unit tests lacks_proof_* and dangling_anchor_* in .ckeleti
 title = "Automatic feedback signals"
 status = "declared"
 enforcement_level = "script"
-evidence = "`just conform` (.ckeletin/conform/src/main.rs) emits feedback signals for missing violation tests and above-honor-system claims lacking proof; surfaced in the report summary (feedback_signals)."
-checks = []
-violation_tests = []
-violation_evidence = "The feedback vector and ENF-007 summary in .ckeletin/conform/src/main.rs produce the signals; the CI conform job surfaces them on every run."
+evidence = "The published report and just conform flag missing checks, prompt review below structural or compile-time enforcement and flag absent violation tests above honor-system."
+checks = ["cargo test -p ckeletin-conform feedback_tracks_mapping_gaps"]
+violation_tests = [".ckeletin/conform/src/main.rs"]
 
 [requirements.CKSPEC-ENF-008]
 title = "Anchored conformance evidence"

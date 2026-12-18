@@ -63,7 +63,7 @@ continues to refine the spec.
 | CKSPEC-ENF-004 | Enforcement audit table | declared | See audit table below; reconciled with `conformance-mapping.toml` |
 | CKSPEC-ENF-005 | Conformance mapping completeness | declared | `just conform` is hermetic by default; checks both directions (spec IDs not in mapping, AND mapping IDs not in spec) |
 | CKSPEC-ENF-006 | Violation tests for enforcement claims | declared | 7 trybuild violation tests; `just conform` verifies each declared violation-test file exists and flags unproven above-honor claims |
-| CKSPEC-ENF-007 | Automatic feedback signals | declared | `just conform` emits feedback signals in its report summary (`feedback_signals`) |
+| CKSPEC-ENF-007 | Automatic feedback signals | declared | The report flags missing checks and violation tests and prompts review of weaker enforcement. |
 | CKSPEC-ENF-008 | Anchored conformance evidence | declared | `just conform` **exits non-zero** on any declaration with no check, violation test, or written `violation_evidence`; unit tests `anchored_met_passes` / `unanchored_met_is_rejected` |
 | CKSPEC-ENF-009 | Conformance gate on release | declared | `.github/workflows/release.yml` gates `publish` on the `conform` job (`needs:`); scheduled `spec-drift.yml` watches the live spec |
 | CKSPEC-ENF-010 | Published machine-readable conformance report | declared | Deterministic `conformance-report.json` projected from the mapping; `just conform` sync-checks it (fails on drift); unit tests `report_projection_is_deterministic` / `sync_check_detects_drift` |

@@ -33,6 +33,7 @@ struct Mapping {
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(test, derive(Clone))]
 struct RequirementMapping {
     title: String,
     status: String,
@@ -371,7 +372,41 @@ fn split_anchor(anchor: &str) -> (&str, Option<&str>) {
 // stamps the fetch date.
 
 #[derive(Serialize)]
+struct Feedback {
+    id: String,
+    signals: Vec<&'static str>,
+    reason: String,
+}
+
+fn feedback_for(id: &str, req: &RequirementMapping) -> Option<Feedback> {
+    let level = req.enforcement_level.as_str();
+    let mut signals = Vec::new();
+    let mut reasons = Vec::new();
+    if req.checks.iter().all(|s| s.trim().is_empty()) {
+        signals.push("missing-check");
+        reasons.push("no automated check is named".to_owned());
+    }
+    // ENF-002 leaves feasibility to review. Structural is equally strong.
+    if !matches!(level, "compile-time" | "structural") {
+        signals.push("review-enforcement");
+        reasons.push(format!(
+            "review whether stronger enforcement than {level} is feasible"
+        ));
+    }
+    if level != "honor-system" && req.violation_tests.iter().all(|s| s.trim().is_empty()) {
+        signals.push("missing-violation-test");
+        reasons.push("no violation test is named".to_owned());
+    }
+    (!signals.is_empty()).then(|| Feedback {
+        id: id.to_owned(),
+        signals,
+        reason: reasons.join("; "),
+    })
+}
+
+#[derive(Serialize)]
 struct PublishedReport {
+    feedback: Vec<Feedback>,
     scope: &'static str,
     spec_sha256: String,
     implementation: String,
@@ -427,6 +462,11 @@ fn project_report(
         );
     }
     PublishedReport {
+        feedback: mapping
+            .requirements
+            .iter()
+            .filter_map(|(id, req)| feedback_for(id, req))
+            .collect(),
         scope: "declarations",
         spec_sha256,
         implementation,
@@ -798,7 +838,11 @@ fn main() {
 
     // ── Run checks and collect results ──────────────────────────
     let mut results = BTreeMap::new();
-    let mut feedback = Vec::new();
+    let mut feedback: Vec<_> = published
+        .feedback
+        .iter()
+        .map(|row| format!("{}: {}", row.id, row.reason))
+        .collect();
     let mut met = 0usize;
     let mut partial = 0usize;
     let mut deferred = 0usize;
@@ -1312,6 +1356,45 @@ mod tests {
     }
 
     // ── ENF-010: deterministic published report ─────────────────
+
+    #[test]
+    fn feedback_tracks_mapping_gaps() {
+        let mut row = RequirementMapping {
+            enforcement_level: "script".into(),
+            violation_evidence: Some("design.md".into()),
+            ..Default::default()
+        };
+        let signals = |item: &RequirementMapping| {
+            let mapping = Mapping {
+                spec_version: "0.17.1".into(),
+                requirements: BTreeMap::from([("A".into(), item.clone())]),
+            };
+            let report =
+                serde_json::to_value(project_report(&mapping, "impl".into(), "d".repeat(64)))
+                    .unwrap();
+            report["feedback"].clone()
+        };
+        assert_eq!(signals(&row)[0]["id"], "A");
+        assert_eq!(
+            signals(&row)[0]["signals"],
+            serde_json::json!([
+                "missing-check",
+                "review-enforcement",
+                "missing-violation-test"
+            ])
+        );
+        row.enforcement_level = "honor-system".into();
+        row.checks.push("check".into());
+        assert_eq!(
+            signals(&row)[0]["signals"],
+            serde_json::json!(["review-enforcement"])
+        );
+        row.violation_tests.push("test".into());
+        for level in ["structural", "compile-time"] {
+            row.enforcement_level = level.into();
+            assert_eq!(signals(&row), serde_json::json!([]));
+        }
+    }
 
     #[test]
     fn only_declarations_satisfy_mapping_gate() {
