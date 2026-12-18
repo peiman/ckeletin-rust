@@ -528,9 +528,15 @@ conform *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
     if ! grep -q "{{ckeletin_upstream_slug}}" Cargo.toml; then
+        if [[ "${CKELETIN_REQUIRE_REFERENCE:-0}" == 1 ]]; then
+            echo "Expected {{ckeletin_upstream_slug}}. Reference check verified nothing." >&2
+            exit 1
+        fi
         echo "conform is an upstream-only ckeletin-rust maintainer tool (it validates the framework against its spec). This is a consumer repo — nothing to conform."
         exit 0
     fi
+    unset CKELETIN_REQUIRE_REFERENCE
+    echo "Conformance subject: {{ckeletin_upstream_slug}}" >&2
     cargo run -p ckeletin-conform -q -- {{ARGS}}
 
 # Refresh the vendored spec snapshot from upstream (maintainer action). Fetches

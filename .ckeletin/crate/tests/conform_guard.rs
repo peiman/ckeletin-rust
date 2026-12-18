@@ -101,6 +101,17 @@ fn conform_noops_in_a_consumer_repo() {
         stdout.contains("upstream-only"),
         "`just conform` should explain it is upstream-only in a consumer repo.\nstdout: {stdout}"
     );
+    let strict = Command::new("just")
+        .arg("conform")
+        .env("CKELETIN_REQUIRE_REFERENCE", "1")
+        .current_dir(&project_dir)
+        .output()
+        .unwrap();
+    assert!(
+        !strict.status.success(),
+        "a reference release cannot accept a no-op"
+    );
+    assert!(String::from_utf8_lossy(&strict.stderr).contains("verified nothing"));
     // It must NOT have reached the generator (which would error on the missing spec).
     assert!(
         !stderr.contains("cannot read vendored spec"),

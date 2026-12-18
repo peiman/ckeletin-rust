@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- A reference release now fails when the project identity would skip conformance. Derived release jobs announce that they verified nothing against the reference spec.
+
 - Conformance reports flag missing checks and missing violation tests for enforcement claims. They prompt review of whether stronger enforcement is feasible and treat structural and compile-time enforcement as equally strong.
 
 - New applications keep the layer guide and get their own README and project identity. The reference showcase, conformance claims and conformance setup stay upstream. Releases still check the application version against its tag.
