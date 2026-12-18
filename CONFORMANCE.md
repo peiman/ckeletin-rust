@@ -1,7 +1,7 @@
-# Ckeletin Spec v0.17.0 — Rust Conformance Report
+# Ckeletin Spec v0.17.1 — Rust Conformance Report
 
 **Implementation:** ckeletin-rust
-**Spec version:** 0.17.0
+**Spec version:** 0.17.1
 **Report date:** 2026-12-16
 **Total:** 48 requirements mapped. Execution and human review are recorded separately.
 
@@ -67,7 +67,7 @@ continues to refine the spec.
 | CKSPEC-ENF-008 | Anchored conformance evidence | declared | `just conform` **exits non-zero** on any declaration with no check, violation test, or written `violation_evidence`; unit tests `anchored_met_passes` / `unanchored_met_is_rejected` |
 | CKSPEC-ENF-009 | Conformance gate on release | declared | `.github/workflows/release.yml` gates `publish` on the `conform` job (`needs:`); scheduled `spec-drift.yml` watches the live spec |
 | CKSPEC-ENF-010 | Published machine-readable conformance report | declared | Deterministic `conformance-report.json` projected from the mapping; `just conform` sync-checks it (fails on drift); unit tests `report_projection_is_deterministic` / `sync_check_detects_drift` |
-| CKSPEC-ENF-011 | Tooling robustness to nested checkouts | declared | Bounded scanners (no recursive walk) cannot descend into nested checkouts; `scaffold_scan::collect_scan_targets` is a fixed collector and conform does no tree walk — immune by construction |
+| CKSPEC-ENF-011 | Tooling robustness to nested checkouts | declared | Explicit Cargo members and nested project tests for scaffold and audit-path checks. Other tools remain unverified. |
 
 **Generator:** `just conform` runs the `ckeletin-conform` crate (`.ckeletin/conform/`). It loads the committed `conformance/requirements.json` snapshot (hermetic — no network; `--refresh` re-fetches from the spec repo), checks both completeness directions (ENF-005), enforces the anchoring gate (ENF-008), validates dangling evidence anchors (file paths and test symbols), sync-checks the published report (ENF-010), checks CONFORMANCE.md header version/count, runs each mapped check with failure output surfaced, verifies declared violation-test files exist (ENF-006), and emits feedback signals (ENF-007). Gated by the CI `conform` job.
 

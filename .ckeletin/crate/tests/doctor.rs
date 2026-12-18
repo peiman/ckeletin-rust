@@ -449,3 +449,22 @@ fn env_prefix_falls_back_to_the_scaffold_name() {
     let expected = config_home.join("workhorse/logs/from-scaffold.log");
     assert_eq!(stdout.trim(), expected.to_str().unwrap());
 }
+
+#[test]
+fn nested_projects_do_not_select_the_audit_path() {
+    let ws = tempfile::tempdir().unwrap();
+    write_bin_project(ws.path(), WORKHORSE_CALLS);
+    for marker in [".git", ".cargo-checksum.json", "Cargo.toml"] {
+        let copy = ws.path().join("copies").join(marker.replace('.', "_"));
+        std::fs::create_dir_all(&copy).unwrap();
+        write_bin_project(&copy, "fn run() { Config::load(None, prefix); }");
+        std::fs::write(copy.join(marker), "[workspace]\n").unwrap();
+    }
+    let out = run_audit(ws.path(), &[("WORKHORSE_LOG_FILE_PATH", "owned.log")]);
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .ends_with("owned.log")
+    );
+}

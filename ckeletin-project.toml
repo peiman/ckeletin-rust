@@ -35,6 +35,7 @@
 # ── Layer crate paths ─────────────────────────────────────────────────────────
 #
 # List the paths of your layer crates relative to the workspace root.
+# Register each new crate under [workspace].members in Cargo.toml as well.
 # Multiple domain or infrastructure crates are supported (list form).
 #
 # Example (custom layout):

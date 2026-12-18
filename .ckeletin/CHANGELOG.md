@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Exclude nested checkouts and workspaces from scaffold and audit path checks. New projects list Cargo workspace members explicitly. Add new layer crates to the root members list. Existing projects using the crates glob should list their own members too.
+
 - Update checks follow the upstream default branch. The JSON update result distinguishes keeping a replacement from committing it and reports the installed version on a stop.
 
 - Keep an update’s commit and options out of child checks that run updates in other repositories.

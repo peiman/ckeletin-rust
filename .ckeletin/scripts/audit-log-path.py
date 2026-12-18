@@ -19,13 +19,34 @@ import os
 import re
 import sys
 
-SKIP = {".git", "target", ".ckeletin"}
+SKIP = {".git", "target", ".ckeletin", "vendor"}
+
+
+def nested_project(path):
+    if os.path.islink(path) or any(
+        os.path.lexists(os.path.join(path, marker))
+        for marker in (".git", ".cargo-checksum.json")
+    ):
+        return True
+    manifest = os.path.join(path, "Cargo.toml")
+    if os.path.isfile(manifest) and not os.path.islink(manifest):
+        with open(manifest, encoding="utf-8") as handle:
+            return any(re.match(r"^\s*\[\s*workspace\s*\]\s*(#.*)?$", line) for line in handle)
+    return False
+
+
+def project_files(root):
+    for directory, dirs, files in os.walk(root):
+        dirs[:] = [
+            d for d in dirs if d not in SKIP
+            and not nested_project(os.path.join(directory, d))
+        ]
+        yield directory, [f for f in files if not os.path.islink(os.path.join(directory, f))]
 
 
 def bin_names(root):
     names = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP]
+    for dirpath, filenames in project_files(root):
         if "Cargo.toml" not in filenames:
             continue
         path = os.path.join(dirpath, "Cargo.toml")
@@ -96,10 +117,8 @@ def config_base(location):
 
 
 def rust_files(root):
-    skip = {".git", "target", ".ckeletin"}
     found = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in skip]
+    for dirpath, filenames in project_files(root):
         for name in filenames:
             if name.endswith(".rs"):
                 found.append(os.path.join(dirpath, name))
