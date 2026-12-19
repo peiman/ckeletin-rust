@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The executable dependency boundary is now reported as test-enforced. Cargo permits an extra direct domain dependency.
+
 - Check the names of locked mock packages during workspace tests. Unrelated packages such as `double-ended` no longer fail conformance.
 
 - Check the syntax of the CLI entry point so extra work and changed identity or status handling fail the workspace tests.

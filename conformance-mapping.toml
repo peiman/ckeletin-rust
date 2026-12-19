@@ -11,10 +11,10 @@ spec_version = "0.17.1"
 [requirements.CKSPEC-ARCH-001]
 title = "Four-layer architecture"
 status = "declared"
-enforcement_level = "compile-time"
+enforcement_level = "test"
 evidence = "The application separates the cli executable, commands library, domain and infrastructure. The framework supplies the runtime and a command-layer catalog adapter."
 checks = ["cargo check --workspace", "cargo test --locked -p cli --test entry_boundary"]
-violation_tests = []
+violation_tests = ["crates/cli/tests/entry_boundary.rs::rejects_direct_domain_dependency"]
 violation_evidence = "crates/cli/tests/entry_boundary.rs checks that the executable depends only on commands in production. The trybuild tests reject forbidden domain and infrastructure imports."
 
 [requirements.CKSPEC-ARCH-002]
@@ -125,10 +125,9 @@ violation_evidence = "Unit tests find_unmapped_flags_a_requirement_missing_from_
 title = "Violation tests for enforcement claims"
 status = "declared"
 enforcement_level = "script"
-evidence = "7 trybuild violation tests back the compile-time claims. `just conform` verifies each declared violation_test file exists and emits an ENF-007 feedback signal for any above-honor-system claim lacking a violation test or violation_evidence. Dangling anchor validation also verifies that evidence file paths and symbol names cited in the mapping actually exist."
+evidence = "Both report generation and the gate require a violation test or written evidence for every enforcement claim above honor-system. A passing command alone cannot supply proof."
 checks = ["cargo test --workspace"]
-violation_tests = []
-violation_evidence = "Unit tests lacks_proof_* and dangling_anchor_* in .ckeletin/conform/src/main.rs prove the proof-detection logic flags above-honor-system claims lacking a violation test or evidence, and that dangling file anchors are caught."
+violation_tests = [".ckeletin/conform/src/main.rs::lacks_proof_rejects_blank_tests_and_blank_analysis"]
 
 [requirements.CKSPEC-ENF-007]
 title = "Automatic feedback signals"
@@ -142,10 +141,9 @@ violation_tests = [".ckeletin/conform/src/main.rs"]
 title = "Anchored conformance evidence"
 status = "declared"
 enforcement_level = "script"
-evidence = "`just conform` FAILS (exit non-zero) on any `met` requirement that has neither an automated check / violation test NOR written violation_evidence — an unanchored `met` cannot pass the gate."
+evidence = "Both report generation and the gate reject unanchored declarations and dangling evidence. Rust function anchors must name a function defined in the file."
 checks = ["cargo test -p ckeletin-conform"]
-violation_tests = []
-violation_evidence = "Unit tests anchored_met_passes / unanchored_met_is_rejected in .ckeletin/conform/src/main.rs prove an unanchored `met` is flagged; the anchoring gate runs in the CI conform job."
+violation_tests = [".ckeletin/conform/src/main.rs::dangling_anchor_rejects_comments_prefixes_and_directories"]
 
 [requirements.CKSPEC-ENF-009]
 title = "Conformance gate on release"
