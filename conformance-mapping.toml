@@ -166,9 +166,9 @@ violation_evidence = "Unit tests report_projection_is_deterministic / sync_check
 title = "Tooling robustness to nested checkouts"
 status = "declared"
 enforcement_level = "test"
-evidence = "Explicit Cargo members keep nested checkouts out of workspace builds. Scaffold and audit-path tests challenge nested projects alongside owned sources. Other tooling remains unverified."
-checks = ["cargo test -p ckeletin --test scaffold_leftover_guard --test doctor"]
-violation_tests = [".ckeletin/crate/tests/scaffold_leftover_guard.rs", ".ckeletin/crate/tests/doctor.rs"]
+evidence = "Explicit Cargo members keep nested checkouts out of workspace builds. Scaffold, audit-path and package placement tests challenge nested projects alongside owned sources. Other tooling remains unverified."
+checks = ["cargo test -p ckeletin --test scaffold_leftover_guard --test doctor", "cargo test -p cli --test package_location"]
+violation_tests = [".ckeletin/crate/tests/scaffold_leftover_guard.rs", ".ckeletin/crate/tests/doctor.rs", "crates/cli/tests/package_location.rs"]
 
 # ═══════════════════════════════════════════════════════════════
 # Testing (CKSPEC-TEST-001 through CKSPEC-TEST-005)

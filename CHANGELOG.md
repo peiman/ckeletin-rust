@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The package placement check skips independent Cargo workspaces and vendored copies while still checking loose files beside them.
+
 - Provider guide checks now catch links that still say `AGENTS.md` but point at another file, even when a working import is present.
 
 - The executable dependency boundary is now reported as test-enforced. Cargo permits an extra direct domain dependency.
