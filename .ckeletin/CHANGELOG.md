@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- The reference conformance tests now inspect the destination of provider guide links.
+
 - Report generation now rejects missing violation proof before replacing the current report. Rust function anchors must resolve to a definition. The executable dependency boundary is enforced by a test.
 
 - A reference release now fails when the project identity would skip conformance. Derived release jobs announce that they verified nothing against the reference spec.

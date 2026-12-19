@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Provider guide checks now catch links that still say `AGENTS.md` but point at another file, even when a working import is present.
+
 - The executable dependency boundary is now reported as test-enforced. Cargo permits an extra direct domain dependency.
 
 - Check the names of locked mock packages during workspace tests. Unrelated packages such as `double-ended` no longer fail conformance.
