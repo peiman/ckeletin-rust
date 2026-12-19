@@ -17,4 +17,5 @@ syn = { version = "2", features = ["full", "visit"] }
 ureq = "3"
 
 [dev-dependencies]
+regex = "1"
 tempfile = "3"
