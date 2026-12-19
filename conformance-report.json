@@ -59,9 +59,9 @@
     {
       "id": "CKSPEC-ARCH-001",
       "signals": [
-        "missing-violation-test"
+        "review-enforcement"
       ],
-      "reason": "no violation test is named"
+      "reason": "review whether stronger enforcement than test is feasible"
     },
     {
       "id": "CKSPEC-ARCH-006",
@@ -173,10 +173,9 @@
     {
       "id": "CKSPEC-ENF-006",
       "signals": [
-        "review-enforcement",
-        "missing-violation-test"
+        "review-enforcement"
       ],
-      "reason": "review whether stronger enforcement than script is feasible; no violation test is named"
+      "reason": "review whether stronger enforcement than script is feasible"
     },
     {
       "id": "CKSPEC-ENF-007",
@@ -188,10 +187,9 @@
     {
       "id": "CKSPEC-ENF-008",
       "signals": [
-        "review-enforcement",
-        "missing-violation-test"
+        "review-enforcement"
       ],
-      "reason": "review whether stronger enforcement than script is feasible; no violation test is named"
+      "reason": "review whether stronger enforcement than script is feasible"
     },
     {
       "id": "CKSPEC-ENF-009",
@@ -417,11 +415,13 @@
         "cargo check --workspace",
         "cargo test --locked -p cli --test entry_boundary"
       ],
-      "enforcement_level": "compile-time",
+      "enforcement_level": "test",
       "evidence": "The application separates the cli executable, commands library, domain and infrastructure. The framework supplies the runtime and a command-layer catalog adapter.",
       "status": "declared",
       "violation_evidence": "crates/cli/tests/entry_boundary.rs checks that the executable depends only on commands in production. The trybuild tests reject forbidden domain and infrastructure imports.",
-      "violation_tests": []
+      "violation_tests": [
+        "crates/cli/tests/entry_boundary.rs::rejects_direct_domain_dependency"
+      ]
     },
     "CKSPEC-ARCH-002": {
       "checks": [
@@ -622,10 +622,12 @@
         "cargo test --workspace"
       ],
       "enforcement_level": "script",
-      "evidence": "7 trybuild violation tests back the compile-time claims. `just conform` verifies each declared violation_test file exists and emits an ENF-007 feedback signal for any above-honor-system claim lacking a violation test or violation_evidence. Dangling anchor validation also verifies that evidence file paths and symbol names cited in the mapping actually exist.",
+      "evidence": "Both report generation and the gate require a violation test or written evidence for every enforcement claim above honor-system. A passing command alone cannot supply proof.",
       "status": "declared",
-      "violation_evidence": "Unit tests lacks_proof_* and dangling_anchor_* in .ckeletin/conform/src/main.rs prove the proof-detection logic flags above-honor-system claims lacking a violation test or evidence, and that dangling file anchors are caught.",
-      "violation_tests": []
+      "violation_evidence": null,
+      "violation_tests": [
+        ".ckeletin/conform/src/main.rs::lacks_proof_rejects_blank_tests_and_blank_analysis"
+      ]
     },
     "CKSPEC-ENF-007": {
       "checks": [
@@ -644,10 +646,12 @@
         "cargo test -p ckeletin-conform"
       ],
       "enforcement_level": "script",
-      "evidence": "`just conform` FAILS (exit non-zero) on any `met` requirement that has neither an automated check / violation test NOR written violation_evidence — an unanchored `met` cannot pass the gate.",
+      "evidence": "Both report generation and the gate reject unanchored declarations and dangling evidence. Rust function anchors must name a function defined in the file.",
       "status": "declared",
-      "violation_evidence": "Unit tests anchored_met_passes / unanchored_met_is_rejected in .ckeletin/conform/src/main.rs prove an unanchored `met` is flagged; the anchoring gate runs in the CI conform job.",
-      "violation_tests": []
+      "violation_evidence": null,
+      "violation_tests": [
+        ".ckeletin/conform/src/main.rs::dangling_anchor_rejects_comments_prefixes_and_directories"
+      ]
     },
     "CKSPEC-ENF-009": {
       "checks": [

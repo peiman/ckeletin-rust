@@ -214,27 +214,49 @@ fn find_extra(
         .collect()
 }
 
-/// CKSPEC-ENF-006: an enforcement claim above honor-system/design MUST carry a
-/// violation test or violation_evidence. Returns true when that proof is
-/// missing (which the generator surfaces as an ENF-007 feedback signal).
+/// A passing command alone is not proof that the check can detect a violation.
 fn lacks_enforcement_proof(req: &RequirementMapping) -> bool {
-    let above_honor = !matches!(req.enforcement_level.as_str(), "honor-system" | "design");
-    let has_violation_test = !req.violation_tests.is_empty();
-    let has_violation_evidence = req
-        .violation_evidence
-        .as_ref()
-        .is_some_and(|e| !e.is_empty());
-    above_honor && !has_violation_test && !has_violation_evidence
+    req.enforcement_level != "honor-system"
+        && req
+            .violation_tests
+            .iter()
+            .all(|test| test.trim().is_empty())
+        && req
+            .violation_evidence
+            .as_deref()
+            .unwrap_or("")
+            .trim()
+            .is_empty()
 }
 
-/// CKSPEC-ENF-008: a `met` requirement MUST be anchored to verifiable evidence —
-/// at least one of an automated check, a violation test, or written
-/// violation_evidence. Returns true when a met claim has none (which fails the
-/// conform gate so an unanchored claim can't be published).
+/// A comment, a call site and a longer function name cannot establish a test anchor.
+fn defines_function(source: &str, name: &str) -> bool {
+    use syn::visit::Visit;
+    struct Search<'a> {
+        name: &'a str,
+        found: bool,
+    }
+    impl<'ast> Visit<'ast> for Search<'_> {
+        fn visit_signature(&mut self, signature: &'ast syn::Signature) {
+            self.found |= signature.ident == self.name;
+        }
+    }
+    let Ok(file) = syn::parse_file(source) else {
+        return false;
+    };
+    let mut search = Search { name, found: false };
+    search.visit_file(&file);
+    search.found
+}
+
+/// ENF-008 applies to declarations before they can be published.
 fn lacks_anchor(req: &RequirementMapping) -> bool {
     req.status == "declared"
-        && req.checks.is_empty()
-        && req.violation_tests.is_empty()
+        && req.checks.iter().all(|check| check.trim().is_empty())
+        && req
+            .violation_tests
+            .iter()
+            .all(|test| test.trim().is_empty())
         && req
             .violation_evidence
             .as_deref()
@@ -246,7 +268,7 @@ fn lacks_anchor(req: &RequirementMapping) -> bool {
 /// Dangling anchor check: for every evidence string that names a file path
 /// (contains `/` and ends in a known source extension or is a plain path),
 /// verify the file exists. For paths containing `::` (e.g. `file.rs::fn_name`),
-/// also verify the symbol name appears in the file. Returns a list of
+/// also require a function with that name. Returns a list of
 /// (requirement_id, problem_description) pairs for dangling anchors.
 ///
 /// Heuristics used to identify file-path anchors:
@@ -262,16 +284,16 @@ fn find_dangling_anchors(mapping: &BTreeMap<String, RequirementMapping>) -> Vec<
         for anchor in anchors {
             let (file_part, symbol_part) = split_anchor(&anchor);
             let path = std::path::Path::new(file_part);
-            if !path.exists() {
+            if !path.is_file() {
                 dangling.push((
                     req_id.clone(),
                     format!("evidence anchor path not found: {file_part}"),
                 ));
             } else if let Some(symbol) = symbol_part {
-                // File exists — verify the symbol appears in it.
+                // Check the syntax tree for a matching function.
                 match std::fs::read_to_string(path) {
                     Ok(content) => {
-                        if !content.contains(symbol) {
+                        if !defines_function(&content, symbol) {
                             dangling.push((
                                 req_id.clone(),
                                 format!(
@@ -651,41 +673,35 @@ fn main() {
         std::process::exit(1);
     }
 
-    // ── ENF-008: Anchored conformance evidence ──────────────────
-    // Every `met` requirement must carry at least one anchor (a check, a
-    // violation test, or written violation_evidence). An unanchored met claim
-    // fails the gate so it can't be published.
-    let unanchored: Vec<&str> = mapping
-        .requirements
-        .iter()
-        .filter(|(_, r)| lacks_anchor(r))
-        .map(|(id, _)| id.as_str())
-        .collect();
-    if !unanchored.is_empty() {
-        let msg = format!(
-            "unanchored met requirements (CKSPEC-ENF-008): {}",
-            unanchored.join(", ")
-        );
-        if json_mode {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(
-                    &serde_json::json!({ "status": "error", "error": msg })
-                )
-                .unwrap()
-            );
-        } else {
-            eprintln!("FAILED — {msg}");
-            eprintln!(
-                "  Each met requirement needs a check, a violation test, or violation_evidence."
-            );
+    // Decide before either --report or the command loop can proceed.
+    for (code, problem, invalid) in [
+        (
+            "ENF-006",
+            "no violation test or evidence",
+            lacks_enforcement_proof as fn(&RequirementMapping) -> bool,
+        ),
+        ("ENF-008", "unanchored declarations", lacks_anchor),
+    ] {
+        let ids: Vec<_> = mapping
+            .requirements
+            .iter()
+            .filter(|(_, row)| invalid(row))
+            .map(|(id, _)| id.as_str())
+            .collect();
+        if !ids.is_empty() {
+            let msg = format!("CKSPEC-{code}: {problem}: {}", ids.join(", "));
+            if json_mode {
+                println!("{}", serde_json::json!({"status":"error","error":msg}));
+            } else {
+                eprintln!("FAILED — {msg}");
+            }
+            std::process::exit(1);
         }
-        std::process::exit(1);
     }
 
     // ── Dangling anchor check ────────────────────────────────────
     // Every evidence anchor that names a file path must exist on disk. An anchor
-    // of the form `file.rs::symbol` additionally requires that `symbol` appears
+    // of the form `file.rs::symbol` additionally requires a matching function
     // in the file. Dangling anchors are a hard failure so stale evidence cannot
     // be published.
     let dangling = find_dangling_anchors(&mapping.requirements);
@@ -878,7 +894,7 @@ fn main() {
 
         // Verify violation tests exist (ENF-006)
         for vt in &req.violation_tests {
-            let exists = std::path::Path::new(vt).exists();
+            let exists = std::path::Path::new(split_anchor(vt).0).is_file();
             if !exists {
                 feedback.push(format!("{req_id}: violation test not found: {vt}"));
             }
@@ -886,15 +902,6 @@ fn main() {
                 path: vt.clone(),
                 exists,
             });
-        }
-
-        // ENF-006: claims above honor-system need proof (violation_tests or violation_evidence)
-        if lacks_enforcement_proof(req) {
-            failed_checks += 1;
-            feedback.push(format!(
-                "{req_id}: claims {} but has no violation test or evidence",
-                req.enforcement_level
-            ));
         }
 
         match req.status.as_str() {
@@ -1122,23 +1129,43 @@ mod tests {
     }
 
     #[test]
-    fn lacks_proof_exempts_honor_system_and_design_levels() {
-        for level in ["honor-system", "design"] {
+    fn lacks_proof_rejects_blank_tests_and_blank_analysis() {
+        let mut req = RequirementMapping {
+            enforcement_level: "script".to_string(),
+            checks: vec!["true".into()],
+            violation_tests: vec!["  ".into()],
+            violation_evidence: Some(" ".into()),
+            ..Default::default()
+        };
+        assert!(lacks_enforcement_proof(&req));
+        req.enforcement_level = "honor-system".into();
+        assert!(!lacks_enforcement_proof(&req));
+    }
+
+    #[test]
+    fn dangling_anchor_rejects_comments_prefixes_and_directories() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("proof.rs");
+        std::fs::write(&file, "// fn removed() {}\nfn renamed_test() {}\n").unwrap();
+        for anchor in [
+            format!("{}::removed", file.display()),
+            format!("{}::renamed", file.display()),
+            format!("{}::", file.display()),
+            dir.path().display().to_string(),
+        ] {
             let req = RequirementMapping {
-                enforcement_level: level.to_string(),
+                violation_tests: vec![anchor],
                 ..Default::default()
             };
-            assert!(
-                !lacks_enforcement_proof(&req),
-                "{level} is exempt from the proof requirement"
-            );
+            let rows = BTreeMap::from([("case".to_string(), req)]);
+            assert_eq!(find_dangling_anchors(&rows).len(), 1);
         }
     }
 
     // ── ENF-008: anchoring gate ─────────────────────────────────
 
     #[test]
-    fn anchored_met_passes() {
+    fn anchored_declaration_passes() {
         let by_evidence = RequirementMapping {
             status: "declared".to_string(),
             violation_evidence: Some("analysis-with-evidence".to_string()),
@@ -1154,7 +1181,7 @@ mod tests {
     }
 
     #[test]
-    fn unanchored_met_is_rejected() {
+    fn unanchored_declaration_is_rejected() {
         let bare = RequirementMapping {
             status: "declared".to_string(),
             ..Default::default()
@@ -1170,7 +1197,7 @@ mod tests {
     }
 
     #[test]
-    fn non_met_status_needs_no_anchor() {
+    fn non_declared_status_needs_no_anchor() {
         let deferred = RequirementMapping {
             status: "deferred".to_string(),
             ..Default::default()

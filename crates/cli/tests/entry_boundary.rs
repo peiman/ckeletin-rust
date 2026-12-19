@@ -28,12 +28,10 @@ fn entry_depends_on_commands_and_nothing_depends_on_entry() {
     assert_eq!(targets(entry, "bin"), 1);
     assert_eq!(targets(entry, "lib"), 0);
     let deps = package(entry)["dependencies"].as_array().unwrap();
-    let production: Vec<_> = deps
-        .iter()
-        .filter(|d| d["kind"] != "dev")
-        .map(|d| d["name"].as_str().unwrap())
-        .collect();
-    assert_eq!(production, ["commands"]);
+    assert!(
+        only_commands(deps),
+        "unexpected executable dependencies: {deps:?}"
+    );
     assert_eq!(targets("commands", "lib"), 1);
     assert_eq!(targets("commands", "bin"), 0);
     for pkg in packages {
@@ -45,6 +43,24 @@ fn entry_depends_on_commands_and_nothing_depends_on_entry() {
             );
         }
     }
+}
+
+fn only_commands(deps: &[Value]) -> bool {
+    deps.iter()
+        .filter(|d| d["kind"] != "dev")
+        .map(|d| d["name"].as_str())
+        .eq([Some("commands")])
+}
+
+#[test]
+fn rejects_direct_domain_dependency() {
+    let mut deps = vec![
+        serde_json::json!({"name":"commands","kind":null}),
+        serde_json::json!({"name":"domain","kind":"dev"}),
+    ];
+    assert!(only_commands(&deps));
+    deps[1]["kind"] = Value::Null;
+    assert!(!only_commands(&deps));
 }
 
 #[test]
