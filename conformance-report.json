@@ -678,15 +678,17 @@
     },
     "CKSPEC-ENF-011": {
       "checks": [
-        "cargo test -p ckeletin --test scaffold_leftover_guard --test doctor"
+        "cargo test -p ckeletin --test scaffold_leftover_guard --test doctor",
+        "cargo test -p cli --test package_location"
       ],
       "enforcement_level": "test",
-      "evidence": "Explicit Cargo members keep nested checkouts out of workspace builds. Scaffold and audit-path tests challenge nested projects alongside owned sources. Other tooling remains unverified.",
+      "evidence": "Explicit Cargo members keep nested checkouts out of workspace builds. Scaffold, audit-path and package placement tests challenge nested projects alongside owned sources. Other tooling remains unverified.",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
         ".ckeletin/crate/tests/scaffold_leftover_guard.rs",
-        ".ckeletin/crate/tests/doctor.rs"
+        ".ckeletin/crate/tests/doctor.rs",
+        "crates/cli/tests/package_location.rs"
       ]
     },
     "CKSPEC-OUT-001": {
