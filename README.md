@@ -362,6 +362,14 @@ just ckeletin-update
 
 An update replaces `.ckeletin/` only. It stops when that tree has uncommitted changes, or a committed difference from the recorded version. `just ckeletin-update discard_local=true` discards a committed difference and says so. It does not discard uncommitted work.
 
+In `just ckeletin-check-update json`, `update_available` compares versions.
+`upstream_revision` identifies the Git commit used to read the upstream
+version. Two commits can carry the same version. The update command resolves
+its target separately. Check `target_revision` for the selected commit
+and `kept` to see whether the replacement stayed in the project.
+A stop before target selection has no target revision. A manual
+continuation without the original selection reports a null revision.
+
 Repeating `just ckeletin-update` for the recorded commit returns `up_to_date` when the framework tree matches. It leaves the lockfile and staged work untouched.
 
 If replacement is interrupted, first confirm the updater has stopped. Save

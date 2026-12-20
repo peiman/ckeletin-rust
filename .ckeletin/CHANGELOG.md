@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Version comparisons identify the upstream revision. Update results identify the selected commit even when the framework version stays the same. Equal versions no longer imply that the framework files match.
+
 - Conformance recipes identify a consumer by the workspace repository. Missing identity stops the check. A comment mentioning the upstream repository no longer runs a reference check.
 
 - The reference conformance tests now inspect the destination of provider guide links.

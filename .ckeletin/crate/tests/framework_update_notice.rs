@@ -470,6 +470,22 @@ fn up_to_date_notice_does_not_print_the_update_note() {
     .unwrap();
     git(&upstream, &["add", "-A"]);
     git(&upstream, &["commit", "-m", "note only"]);
+    let out = run_script(&downstream, &["check", "json"], &[]);
+    let body: serde_json::Value = serde_json::from_str(out.stdout.trim()).unwrap();
+    let head = Command::new("git")
+        .current_dir(&upstream)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    assert!(head.status.success());
+    assert_eq!(
+        body["upstream_revision"],
+        String::from_utf8_lossy(&head.stdout).trim()
+    );
+    assert_eq!(body["update_available"], false);
+    let text = run_script(&downstream, &["check"], &[]);
+    assert!(text.stdout.contains("versions match"), "{}", text.stdout);
+    assert!(!text.stdout.contains("Framework is up to date"));
 
     let out = run_script(&downstream, &[], &[]);
     assert_eq!(out.status, 0, "{}", out.stdout);
