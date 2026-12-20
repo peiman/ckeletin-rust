@@ -56,8 +56,10 @@ public crate through other workspace members to the configured private layers.
 It uses the host platform and Cargo's default workspace feature resolution.
 A helper's dev-only dependencies are outside that path. The walk stops at
 external packages. The scaffold has no public crate by default, so a temporary
-workspace exercises the check with a renamed private dependency.
-
+workspace exercises the check with a renamed private dependency and a loose
+source file. Run `cargo test --locked -p cli --test package_location` to
+replay it. The fixture runs the workspace test itself and requires a
+failing status with the expected path. The restored workspace must pass.
 
 ---
 
