@@ -233,6 +233,18 @@ Conformance against the spec is recorded in **[CONFORMANCE.md](CONFORMANCE.md)**
 - **cargo-deny** and **cargo-llvm-cov** for `just check` (see [coverage](#coverage))
 - **Git**: for version control and the update fetch
 
+### Check the conformance subject
+
+`just conform` reads the single-line `repository` string in the root
+`[workspace.package]` table. Keep that declaration when renaming the project.
+The reference checks its mapping. A derived workspace names its repository,
+reports that it verified nothing and exits successfully. An absent or
+ambiguous identity fails the command.
+
+Use `CKELETIN_REQUIRE_REFERENCE=1 just conform` in automation that needs a
+checked reference. A consumer skip then exits unsuccessfully. The release
+workflow also compares the vendored spec with the current one.
+
 ### Build from Source
 
 ```bash
