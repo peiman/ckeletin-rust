@@ -72,6 +72,13 @@ run_update_validation() {
     unset CKELETIN_UPDATE_DISCARDED CKELETIN_UPDATE_COMMIT
     NEW_VERSION=$(tr -d '[:space:]' < .ckeletin/VERSION)
 
+    # A manual continuation can lack the original fetch. Never guess its target.
+    local revision="" target_json=null
+    if [ -n "$imported_ref" ]; then
+        revision=$(git rev-parse --verify --end-of-options "${imported_ref}^{commit}")
+        target_json="\"$revision\""
+    fi
+
     compile_log=$(mktemp)
     if ! cargo check --workspace >"$compile_log" 2>&1; then
         cat "$compile_log"
@@ -88,16 +95,14 @@ run_update_validation() {
         # The import record is written only after this compile succeeds.
         # A record from the previous update still names the tree rollback restored.
         reason_text=$(json_escape "$reason_text")
-        printf 'CKELETIN_UPDATE_RESULT={"status":"compile_failed","from":"%s","to":"%s","kept":false,"committed":false,"rolled_back":true,"reason":"%s","discarded":false}\n' \
-            "$OLD_VERSION" "$NEW_VERSION" "$reason_text"
+        printf 'CKELETIN_UPDATE_RESULT={"status":"compile_failed","from":"%s","to":"%s","target_revision":%s,"kept":false,"committed":false,"rolled_back":true,"reason":"%s","discarded":false}\n' \
+            "$OLD_VERSION" "$NEW_VERSION" "$target_json" "$reason_text"
         exit 1
     fi
     rm -f "$compile_log"
 
     # The compile succeeded, so this tree is what a later update compares against.
-    if [ -n "$imported_ref" ]; then
-        local revision
-        revision=$(git rev-parse --verify "${imported_ref}^{commit}")
+    if [ -n "$revision" ]; then
         printf '%s\n' "$revision" > .ckeletin-imported
     fi
 
@@ -122,8 +127,8 @@ run_update_validation() {
         reason_text=$(bash .ckeletin/scripts/gate-failure-reason.sh "$check_log" || true)
         rm -f "$check_log"
         reason_text=$(json_escape "$reason_text")
-        printf 'CKELETIN_UPDATE_RESULT={"status":"check_failed","from":"%s","to":"%s","kept":true,"committed":false,"rolled_back":false,"reason":"%s","discarded":%s}\n' \
-            "$OLD_VERSION" "$NEW_VERSION" "$reason_text" "$DISCARDED"
+        printf 'CKELETIN_UPDATE_RESULT={"status":"check_failed","from":"%s","to":"%s","target_revision":%s,"kept":true,"committed":false,"rolled_back":false,"reason":"%s","discarded":%s}\n' \
+            "$OLD_VERSION" "$NEW_VERSION" "$target_json" "$reason_text" "$DISCARDED"
         exit 1
     fi
     rm -f "$check_log"
@@ -135,8 +140,8 @@ run_update_validation() {
         git add -- .ckeletin/ Cargo.lock .ckeletin-imported ':(exclude).ckeletin/cache'
         git commit --only -m "chore: update ckeletin framework from v$OLD_VERSION to v$NEW_VERSION" \
             -- .ckeletin/ Cargo.lock .ckeletin-imported ':(exclude).ckeletin/cache' || {
-            printf 'CKELETIN_UPDATE_RESULT={"status":"commit_failed","from":"%s","to":"%s","kept":true,"committed":false,"rolled_back":false,"reason":"commit rejected","discarded":%s}\n' \
-                "$OLD_VERSION" "$NEW_VERSION" "$DISCARDED"
+            printf 'CKELETIN_UPDATE_RESULT={"status":"commit_failed","from":"%s","to":"%s","target_revision":%s,"kept":true,"committed":false,"rolled_back":false,"reason":"commit rejected","discarded":%s}\n' \
+                "$OLD_VERSION" "$NEW_VERSION" "$target_json" "$DISCARDED"
             exit 1
         }
         COMMITTED=true
@@ -145,6 +150,6 @@ run_update_validation() {
         echo "  git add .ckeletin/ Cargo.lock .ckeletin-imported && git commit --only -m \"chore: update ckeletin framework from v$OLD_VERSION to v$NEW_VERSION\" -- .ckeletin/ Cargo.lock .ckeletin-imported"
         COMMITTED=false
     fi
-    printf 'CKELETIN_UPDATE_RESULT={"status":"updated","from":"%s","to":"%s","kept":true,"committed":%s,"rolled_back":false,"reason":null,"discarded":%s}\n' \
-        "$OLD_VERSION" "$NEW_VERSION" "$COMMITTED" "$DISCARDED"
+    printf 'CKELETIN_UPDATE_RESULT={"status":"updated","from":"%s","to":"%s","target_revision":%s,"kept":true,"committed":%s,"rolled_back":false,"reason":null,"discarded":%s}\n' \
+        "$OLD_VERSION" "$NEW_VERSION" "$target_json" "$COMMITTED" "$DISCARDED"
 }

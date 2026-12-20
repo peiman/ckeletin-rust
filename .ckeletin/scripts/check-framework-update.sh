@@ -10,8 +10,8 @@
 #   check           explicit text check; fetches every time; always exits 0
 #   check json      explicit JSON check; fetches every time; always exits 0
 #
-# When a comparison is made the JSON object has current, latest, and
-# update_available. When the check does not apply it has applicable: false.
+# When a comparison is made the JSON object has current, latest, update_available
+# and upstream_revision. When the check does not apply it has applicable: false.
 
 set -o pipefail
 
@@ -77,9 +77,9 @@ read_local_version() {
 }
 
 emit_json_comparison() {
-    local current=$1 latest=$2 available=$3
-    printf '{"current":%s,"latest":%s,"update_available":%s}\n' \
-        "$(json_escape "$current")" "$(json_escape "$latest")" "$available"
+    local current=$1 latest=$2 available=$3 revision=${4:-}
+    printf '{"current":%s,"latest":%s,"update_available":%s,"upstream_revision":%s}\n' \
+        "$(json_escape "$current")" "$(json_escape "$latest")" "$available" "$(json_escape "$revision")"
 }
 
 finish_exempt() {
@@ -180,15 +180,14 @@ if semver_is_newer "$REMOTE" "$LOCAL"; then
 fi
 
 if [ "$format" = "json" ]; then
-    emit_json_comparison "$LOCAL" "$REMOTE" "$available"
+    emit_json_comparison "$LOCAL" "$REMOTE" "$available" "$rev"
     exit 0
 fi
 
 if [ "$available" = "true" ]; then
     echo "Update available: v${LOCAL} → v${REMOTE}"
     echo "Run: just ckeletin-update"
-    # The note is the step for this upstream tree. Text only: the JSON
-    # object stays current, latest, and update_available.
+    # Keep the upstream note out of machine output.
     note=$(git show "${rev}:.ckeletin/UPDATE_NOTE" 2> /dev/null || true)
     if [ -n "$(printf '%s' "$note" | tr -d '[:space:]')" ]; then
         printf '\n%s\n' "$note"
@@ -198,7 +197,7 @@ fi
 
 if [ "$mode" = "check" ]; then
     if [ "$LOCAL" = "$REMOTE" ]; then
-        echo "Framework is up to date (v${LOCAL})"
+        echo "Framework versions match (v${LOCAL}). Upstream revision: $rev"
     else
         echo "Framework v${LOCAL} is not behind upstream v${REMOTE}."
     fi

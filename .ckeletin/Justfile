@@ -371,13 +371,14 @@ ckeletin-update version="HEAD" discard_local="false" commit="true":
     fi
     git fetch --quiet --no-tags ckeletin-upstream "$REQ_VERSION" || update_stopped unknown_ref
     CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || update_stopped unknown_ref
+    echo "Target revision: $CHECKOUT_REF"
     # Only skip an exact replay. A different commit can carry the same VERSION.
     candidate="$CHECKOUT_REF"
     if [ -f .ckeletin-imported ] && [ "$(cat .ckeletin-imported)" = "$candidate" ] && \
         git diff --quiet HEAD "$candidate" -- .ckeletin/; then
         echo "Framework is already up to date."
-        printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","kept":false,"committed":false,"rolled_back":false,"reason":null,"discarded":false}\n' \
-            "$OLD_VERSION" "$OLD_VERSION"
+        printf 'CKELETIN_UPDATE_RESULT={"status":"up_to_date","from":"%s","to":"%s","target_revision":"%s","kept":false,"committed":false,"rolled_back":false,"reason":null,"discarded":false}\n' \
+            "$OLD_VERSION" "$OLD_VERSION" "$CHECKOUT_REF"
         exit 0
     fi
     note=$(git show "${CHECKOUT_REF}:.ckeletin/UPDATE_NOTE" 2> /dev/null || true)
@@ -435,6 +436,7 @@ ckeletin-update-dry-run version="HEAD":
     fi
     git fetch --quiet --no-tags ckeletin-upstream "{{version}}"
     CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+    echo "Target revision: $CHECKOUT_REF"
     note=$(git show "${CHECKOUT_REF}:.ckeletin/UPDATE_NOTE" 2> /dev/null || true)
     if [ -n "$(printf '%s' "$note" | tr -d '[:space:]')" ]; then
         printf '\n%s\n' "$note"
@@ -471,6 +473,7 @@ ckeletin-update-check-compatibility version="HEAD":
     fi
     git fetch --quiet --no-tags ckeletin-upstream "{{version}}"
     CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+    echo "Target revision: $CHECKOUT_REF"
     if [ -z "$(git diff --stat HEAD "$CHECKOUT_REF" -- .ckeletin/)" ]; then
         echo "Framework is already up to date — nothing to check."
         exit 0

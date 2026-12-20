@@ -819,6 +819,7 @@ fn same_version_followup_is_not_a_local_difference() {
     );
     let recorded = std::fs::read_to_string(consumer.join(".ckeletin-imported")).unwrap();
     let tip = git(&upstream_work(&upstream), &["rev-parse", "HEAD"]);
+    assert_eq!(result["target_revision"], tip);
     assert_eq!(recorded.trim(), tip);
 }
 
