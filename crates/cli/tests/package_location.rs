@@ -256,8 +256,37 @@ fn workspace_path(
     None
 }
 
+// Run only the real gate in the fixture. Calling the detector directly
+// would still pass if the gate ignored its result. A child also keeps the
+// fixture's working directory local to this invocation.
+fn assert_gate(root: &Path, rejection: Option<&str>) {
+    let output = Command::new(std::env::current_exe().unwrap())
+        .current_dir(root)
+        .args([
+            "--exact",
+            "sources_belong_to_workspace_members",
+            "--nocapture",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    match rejection {
+        Some(reason) => assert!(
+            !output.status.success() && stderr.contains(reason),
+            "expected rejection for {reason}, got {}\n{stdout}\n{stderr}",
+            output.status
+        ),
+        None => assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "expected the workspace gate to run and pass, got {}\n{stdout}\n{stderr}",
+            output.status
+        ),
+    }
+}
+
 #[test]
-fn allowed_helpers_must_not_pull_in_private_layers() {
+fn workspace_gate_rejects_private_paths_and_loose_sources() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::write(
@@ -287,9 +316,9 @@ fn allowed_helpers_must_not_pull_in_private_layers() {
     )
     .unwrap();
     for (section, reaches_private) in [
+        ("dev-dependencies", false),
         ("dependencies", true),
         ("build-dependencies", true),
-        ("dev-dependencies", false),
         ("target.'cfg(any())'.dependencies", false),
     ] {
         let dep = format!("[{section}]\nengine={{package='domain',path='../logic'}}");
@@ -302,10 +331,20 @@ fn allowed_helpers_must_not_pull_in_private_layers() {
                 .unwrap()
                 .success()
         );
-        assert_eq!(
-            private_path(root).as_deref(),
-            reaches_private.then_some("surface -> helper -> domain"),
-            "{section}"
+        assert_gate(
+            root,
+            reaches_private.then_some(
+                "public dependency reaches a private layer: surface -> helper -> domain",
+            ),
         );
     }
+
+    let loose = root.join("loose.rs");
+    fs::write(&loose, "").unwrap();
+    assert_gate(
+        root,
+        Some(r#"outside designated Rust directories: ["loose.rs"]"#),
+    );
+    fs::remove_file(loose).unwrap();
+    assert_gate(root, None);
 }
