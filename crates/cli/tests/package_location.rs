@@ -1,5 +1,6 @@
-//! ARCH-007. Cargo does not report loose files that no target builds.
+//! ARCH-007. Check loose files on disk and public paths in Cargo's workspace graph.
 use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -60,10 +61,11 @@ fn misplaced(root: &Path, members: &[PathBuf], target: &Path) -> Vec<PathBuf> {
     found
 }
 
-#[test]
-fn sources_belong_to_workspace_members() {
+fn metadata(root: &Path, options: &[&str]) -> Value {
     let output = Command::new(env!("CARGO"))
-        .args(["metadata", "--locked", "--no-deps", "--format-version=1"])
+        .current_dir(root)
+        .args(["metadata", "--locked", "--offline", "--format-version=1"])
+        .args(options)
         .output()
         .unwrap();
     assert!(
@@ -71,7 +73,12 @@ fn sources_belong_to_workspace_members() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let graph: Value = serde_json::from_slice(&output.stdout).unwrap();
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn sources_belong_to_workspace_members() {
+    let graph = metadata(Path::new("."), &["--no-deps"]);
     let root = Path::new(graph["workspace_root"].as_str().unwrap());
     let target = Path::new(graph["target_directory"].as_str().unwrap());
     let members: Vec<_> = graph["packages"]
@@ -88,6 +95,9 @@ fn sources_belong_to_workspace_members() {
                 .to_owned()
         })
         .collect();
+    if let Some(route) = private_path(root) {
+        panic!("public dependency reaches a private layer: {route}");
+    }
     let files = misplaced(root, &members, target);
     assert!(
         files.is_empty(),
@@ -141,4 +151,161 @@ fn ignores_foreign_workspaces_but_keeps_owned_siblings_and_loose_sources() {
         misplaced(root, &[PathBuf::from("member")], &root.join("target")),
         ["loose/misplaced.rs", "member/misplaced.rs"].map(PathBuf::from)
     );
+}
+
+// The framework checks direct declarations, including inactive targets. Here
+// follow resolved normal and build edges on the host. A helper's own tests
+// don't become dependencies of its callers.
+fn private_path(root: &Path) -> Option<String> {
+    let path = root.join("ckeletin-project.toml");
+    if !path.try_exists().unwrap() {
+        return None; // Scaffold defaults declare no public crates.
+    }
+    let config: toml::Table = fs::read_to_string(path).unwrap().parse().unwrap();
+    let layers = config.get("layers")?.as_table().unwrap();
+    let public = layers.get("public")?.as_array().unwrap();
+    if public.is_empty() {
+        return None;
+    }
+
+    let host = Command::new("rustc")
+        .args(["--print", "host-tuple"])
+        .output()
+        .unwrap();
+    assert!(host.status.success(), "rustc could not identify the host");
+    let host = String::from_utf8(host.stdout).unwrap();
+    let graph = metadata(root, &["--filter-platform", host.trim()]);
+    workspace_path(root, layers, public, &graph)
+}
+
+fn workspace_path(
+    root: &Path,
+    layers: &toml::Table,
+    public: &[toml::Value],
+    graph: &Value,
+) -> Option<String> {
+    // Match configured directories to Cargo identities. Neither the directory
+    // name nor the name used in an import has to be the package name.
+    let members: BTreeSet<_> = graph["workspace_members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|id| id.as_str().unwrap())
+        .collect();
+    let mut names = BTreeMap::new();
+    let mut ids = BTreeMap::new();
+    for package in graph["packages"].as_array().unwrap() {
+        let id = package["id"].as_str().unwrap();
+        if members.contains(id) {
+            names.insert(id, package["name"].as_str().unwrap());
+            ids.insert(
+                Path::new(package["manifest_path"].as_str().unwrap())
+                    .canonicalize()
+                    .unwrap(),
+                id,
+            );
+        }
+    }
+    let member = |path: &toml::Value| {
+        let manifest = root
+            .join(path.as_str().unwrap())
+            .join("Cargo.toml")
+            .canonicalize()
+            .unwrap();
+        *ids.get(&manifest)
+            .unwrap_or_else(|| panic!("layer outside Cargo workspace: {path}"))
+    };
+    let private: BTreeSet<_> = ["domain", "infrastructure", "cli"]
+        .into_iter()
+        .filter_map(|layer| layers.get(layer))
+        .flat_map(|paths| paths.as_array().unwrap())
+        .map(member)
+        .collect();
+    let nodes: BTreeMap<_, _> = graph["resolve"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|node| (node["id"].as_str().unwrap(), node))
+        .collect();
+    let mut pending: VecDeque<_> = public
+        .iter()
+        .map(member)
+        .map(|id| (id, names[id].to_owned()))
+        .collect();
+    let mut visited = BTreeSet::new();
+    while let Some((id, route)) = pending.pop_front() {
+        if !visited.insert(id) {
+            continue;
+        }
+        if private.contains(id) {
+            return Some(route);
+        }
+        for dep in nodes[id]["deps"].as_array().unwrap() {
+            let next = dep["pkg"].as_str().unwrap();
+            if let Some(name) = names.get(next)
+                && dep["dep_kinds"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|kind| kind["kind"] != "dev")
+            {
+                pending.push_back((next, format!("{route} -> {name}")));
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn allowed_helpers_must_not_pull_in_private_layers() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers=['api','helper','logic']\nresolver='2'\n",
+    )
+    .unwrap();
+    let package = |dir: &str, name: &str, deps: &str| {
+        let member = root.join(dir);
+        fs::create_dir_all(member.join("src")).unwrap();
+        fs::write(member.join("src/lib.rs"), "").unwrap();
+        fs::write(
+            member.join("Cargo.toml"),
+            format!("[package]\nname='{name}'\nversion='0.1.0'\nedition='2024'\n{deps}"),
+        )
+        .unwrap();
+    };
+    package(
+        "api",
+        "surface",
+        "[dependencies]\nhelper={path='../helper'}",
+    );
+    package("logic", "domain", "");
+    fs::write(
+        root.join("ckeletin-project.toml"),
+        "[layers]\npublic=['api']\ndomain=['logic']\n[allowlists]\npublic=['helper']\n",
+    )
+    .unwrap();
+    for (section, reaches_private) in [
+        ("dependencies", true),
+        ("build-dependencies", true),
+        ("dev-dependencies", false),
+        ("target.'cfg(any())'.dependencies", false),
+    ] {
+        let dep = format!("[{section}]\nengine={{package='domain',path='../logic'}}");
+        package("helper", "helper", &dep);
+        assert!(
+            Command::new(env!("CARGO"))
+                .current_dir(root)
+                .args(["generate-lockfile", "--offline"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert_eq!(
+            private_path(root).as_deref(),
+            reaches_private.then_some("surface -> helper -> domain"),
+            "{section}"
+        );
+    }
 }

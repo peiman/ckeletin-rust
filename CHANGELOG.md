@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `just check` reports the dependency path when a public crate reaches a private layer through an allowed workspace helper. The check covers normal and build dependencies resolved for the host.
+
 - The package placement check skips independent Cargo workspaces and vendored copies while still checking loose files beside them.
 
 - Provider guide checks now catch links that still say `AGENTS.md` but point at another file, even when a working import is present.

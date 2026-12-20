@@ -41,7 +41,7 @@ continues to refine the spec.
 | CKSPEC-ARCH-004 | Business logic isolation | declared | compile-time | `domain_imports_figment.rs`, `domain_imports_tracing.rs` (see note) |
 | CKSPEC-ARCH-005 | Infrastructure independence | declared | compile-time | `infra_imports_domain.rs` |
 | CKSPEC-ARCH-006 | Entry point minimality | declared | honor-system | `crates/cli/src/main.rs` — bootstrap only (see note) |
-| CKSPEC-ARCH-007 | Package location enforcement | declared | structural | Structural (see note) |
+| CKSPEC-ARCH-007 | Package location enforcement | declared | test | `crates/cli/tests/package_location.rs` |
 
 **Evidence:** `crates/domain/Cargo.toml` lists only `serde`. `crates/infrastructure/Cargo.toml` has no domain or cli dependency. Writing `use clap::Parser` in domain → compiler error E0432. Seven trybuild compile-fail tests (five domain + two infra) verify the boundaries on every `cargo test`. Dependency allowlist invariant tests in `.ckeletin/crate/tests/arch_allowlist.rs` make adding a forbidden dep a loud CI failure.
 
@@ -49,7 +49,15 @@ continues to refine the spec.
 
 **ARCH-006 note.** `main.rs` supplies the binary name and package version, calls the command library and exits. The dependency test enforces the crate boundary. Keeping the entry point free of business logic still requires review.
 
-**ARCH-007 note:** file placement is enforced structurally by the Cargo workspace layout — a stray `.rs` file at the workspace root belongs to no crate and is not built — not by a dedicated file-placement linter. Enforcement level is therefore `structural`, not `compile-time`.
+**ARCH-007** checks files on disk, including loose sources Cargo never builds.
+The framework checks direct declarations for public crates across targets.
+The workspace test follows resolved normal and build dependencies from each
+public crate through other workspace members to the configured private layers.
+It uses the host platform and Cargo's default workspace feature resolution.
+A helper's dev-only dependencies are outside that path. The walk stops at
+external packages. The scaffold has no public crate by default, so a temporary
+workspace exercises the check with a renamed private dependency.
+
 
 ---
 
@@ -163,7 +171,7 @@ continues to refine the spec.
 | Infrastructure independence | infra Cargo.toml excludes domain/cli | compile-time | Full | 2 trybuild tests | — |
 | Dependency boundary allowlist | arch_allowlist.rs invariant tests | script | Full | tests assert exact dep sets | Adding a dep requires updating the allowlist |
 | Output isolation (domain/infra) | clippy print_stdout/print_stderr = deny | linter | Full | probe verified (println! in domain → clippy error) | cli crate is exempt (presentation layer) |
-| Package location | workspace layout (structural) | structural | Structural | — | No file-placement linter |
+| Package location | `package_location.rs` and `arch_allowlist.rs` | test | Workspace | Loose files and renamed private dependency | Other targets and features |
 | Entry-point minimality | bootstrap-only `main.rs` | honor-system | Honor-system | — | Code-review / coverage judgment, not compiler-enforced |
 | Code formatting | cargo fmt + lefthook | pre-commit | Full | — | No violation test |
 | Lint standards | clippy -D warnings | pre-commit | Full | — | No violation test |
