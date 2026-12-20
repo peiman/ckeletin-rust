@@ -493,7 +493,7 @@
         "cargo test --workspace"
       ],
       "enforcement_level": "test",
-      "evidence": "The CLI integration test walks workspace sources including unbuilt files. It permits Cargo member source, test, example and benchmark directories, build.rs and framework violation fixtures. The framework checks declared public crates for private dependencies.",
+      "evidence": "The CLI integration test walks workspace sources including unbuilt files. It permits Cargo member source, test, example and benchmark directories, build.rs and framework violation fixtures. The framework checks direct public dependencies. The workspace test follows host normal and build dependencies through workspace members to declared private layers. A temporary workspace exercises the public case.",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
