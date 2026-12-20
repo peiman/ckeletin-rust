@@ -82,7 +82,7 @@ fn conform_noops_in_a_consumer_repo() {
         original, rewritten,
         "expected to find the upstream slug to strip"
     );
-    std::fs::write(&manifest, rewritten).unwrap();
+    std::fs::write(&manifest, &rewritten).unwrap();
 
     let out = Command::new("just")
         .arg("conform")
@@ -117,6 +117,40 @@ fn conform_noops_in_a_consumer_repo() {
         !stderr.contains("cannot read vendored spec"),
         "conform reached the generator instead of short-circuiting.\nstderr: {stderr}"
     );
+    assert!(stdout.contains("someuser/derived-project") && stdout.contains("verified nothing"));
+    // A reference to the template in a comment cannot change the gate subject.
+    std::fs::write(&manifest, format!("{rewritten}\n# peiman/ckeletin-rust\n")).unwrap();
+    let commented = Command::new("just")
+        .arg("conform")
+        .current_dir(&project_dir)
+        .output()
+        .unwrap();
+    assert!(commented.status.success());
+    assert!(String::from_utf8_lossy(&commented.stdout).contains("verified nothing"));
+    for text in [
+        "[workspace.package]\nrepository = 42\n",
+        "[workspace.package]\nrepository = 'a'\nrepository = 'b'\n",
+        "[package.metadata]\nrepository = 'someuser/other'\n",
+    ] {
+        std::fs::write(&manifest, text).unwrap();
+        let invalid = Command::new("just")
+            .arg("conform")
+            .current_dir(&project_dir)
+            .output()
+            .unwrap();
+        assert!(!invalid.status.success(), "invalid identity passed {text}");
+        assert!(String::from_utf8_lossy(&invalid.stderr).contains("cannot determine"));
+    }
+    std::fs::remove_file(&manifest).unwrap();
+    for task in ["conform", "conform-report", "conform-refresh"] {
+        let missing = Command::new("just")
+            .arg(task)
+            .current_dir(&project_dir)
+            .output()
+            .unwrap();
+        assert!(!missing.status.success(), "missing identity passed {task}");
+        assert!(String::from_utf8_lossy(&missing.stderr).contains("cannot determine"));
+    }
 }
 
 #[test]

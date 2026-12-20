@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Conformance recipes identify a consumer by the workspace repository. Missing identity stops the check. A comment mentioning the upstream repository no longer runs a reference check.
+
 - The reference conformance tests now inspect the destination of provider guide links.
 
 - Report generation now rejects missing violation proof before replacing the current report. Rust function anchors must resolve to a definition. The executable dependency boundary is enforced by a test.
