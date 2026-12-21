@@ -131,6 +131,22 @@ feedback, 2026-06-10 — agent-chat and ioguard both ship this shape.)
 
 ## Commands
 
+### First test run
+
+Start at the repository root with Rust installed through rustup. Run
+`cargo --version` there so rustup selects the toolchain in
+`rust-toolchain.toml`. The first run may download it and its components.
+
+Run `just test`. Even `cargo test --workspace` needs `just` because an
+integration test inspects the health recipe. If it is missing, install
+the version used by CI with
+`cargo install just --version "$(cat .github/JUST_VERSION)" --locked`.
+Make sure Cargo’s bin directory is on PATH before retrying `just test`.
+
+Look for successful test results across the workspace, including the CLI
+integration tests. A passing `cargo test -p domain` covers one crate and
+can miss a broken command.
+
 | Scenario | Command |
 |----------|---------|
 | Run all checks | `just check` |
