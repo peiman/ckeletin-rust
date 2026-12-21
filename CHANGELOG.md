@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The universal guide check rejects a missing or blank `AGENTS.md` independently of provider links. Reviewers still assess the instructions.
+
 - The Rust placement regression test now fails if the workspace check ignores a private dependency or a loose source file, prints only a warning, or rejects the fixture for an unrelated reason.
 
 - `just check` reports the dependency path when a public crate reaches a private layer through an allowed workspace helper. The check covers normal and build dependencies resolved for the host.

@@ -126,10 +126,10 @@ failing status with the expected path. The restored workspace must pass.
 
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
-| CKSPEC-AGENT-001 | Universal agent guide | declared | `AGENTS.md` |
+| CKSPEC-AGENT-001 | Universal agent guide | declared | `crates/cli/tests/universal_guide.rs` checks for a readable, nonblank root guide |
 | CKSPEC-AGENT-002 | No provider-specific content in universal guide | declared | `AGENTS.md` is provider-neutral |
 | CKSPEC-AGENT-003 | Provider-specific guides follow provider guidance | declared | `CLAUDE.md` references `AGENTS.md` |
-| CKSPEC-AGENT-004 | Agent guide completeness | declared | Covers purpose, architecture, commands, conventions, testing, troubleshooting |
+| CKSPEC-AGENT-004 | Agent guide completeness | declared | Review the instructions against real build, test and troubleshooting tasks |
 | CKSPEC-AGENT-005 | CLI as the agent interface | declared | `--output json` machine-readable mode; no protocol layer required |
 | CKSPEC-AGENT-006 | Machine-readable command catalog | declared | `catalog` command emits the cross-impl schema via the OUT-002 envelope, derived from the clap command tree |
 | CKSPEC-AGENT-007 | Scaffold artifact ownership boundary | declared | `init.sh` strips upstream-only evidence/prose at scaffold time, keeps `.ckeletin/` + `ckeletin-project.toml`, and keeps upstream-only-applicability artifacts inert (slug-guarded conform recipes, `github.repository`-gated spec-drift); asserted by `init_smoke` |
