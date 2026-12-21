@@ -127,7 +127,7 @@ failing status with the expected path. The restored workspace must pass.
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
 | CKSPEC-AGENT-001 | Universal agent guide | declared | `crates/cli/tests/universal_guide.rs` checks for a readable, nonblank root guide |
-| CKSPEC-AGENT-002 | No provider-specific content in universal guide | declared | `AGENTS.md` is provider-neutral |
+| CKSPEC-AGENT-002 | No provider-specific content in universal guide | declared | The guide test checks direct provider instructions. Other wording needs review. |
 | CKSPEC-AGENT-003 | Provider-specific guides follow provider guidance | declared | `CLAUDE.md` references `AGENTS.md` |
 | CKSPEC-AGENT-004 | Agent guide completeness | declared | Review the instructions against real build, test and troubleshooting tasks |
 | CKSPEC-AGENT-005 | CLI as the agent interface | declared | `--output json` machine-readable mode; no protocol layer required |

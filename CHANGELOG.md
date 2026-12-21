@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The CLI tests check direct provider instructions in `AGENTS.md` even beside a file reference. Other wording needs review.
+
 - `just check` now requires 85% statement coverage alongside the existing 85% line floor. Run `cargo install cargo-llvm-cov --version 0.8.7 --locked` before running checks or updating a newly scaffolded project.
 
 - Adopt spec 0.17.0. Help, the version flag and usage errors exit before logging starts. The version command still writes an audit record.

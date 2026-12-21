@@ -365,6 +365,7 @@ dependencies = [
  "commands",
  "predicates",
  "proc-macro2",
+ "regex",
  "serde",
  "serde_json",
  "sha2",

@@ -10,10 +10,9 @@
     {
       "id": "CKSPEC-AGENT-002",
       "signals": [
-        "missing-check",
         "review-enforcement"
       ],
-      "reason": "no automated check is named; review whether stronger enforcement than honor-system is feasible"
+      "reason": "review whether stronger enforcement than test is feasible"
     },
     {
       "id": "CKSPEC-AGENT-003",
@@ -355,12 +354,16 @@
       ]
     },
     "CKSPEC-AGENT-002": {
-      "checks": [],
-      "enforcement_level": "honor-system",
-      "evidence": "AGENTS.md reviewed — no provider-specific content.",
+      "checks": [
+        "cargo test --locked -p cli --test provider_instructions"
+      ],
+      "enforcement_level": "test",
+      "evidence": "The CLI integration test checks direct provider instructions even beside a file reference. Review indirect wording, examples and other providers or languages.",
       "status": "declared",
-      "violation_evidence": "Analysis: AGENTS.md carries no Claude/Gemini/Copilot-specific instructions (provider rules live in CLAUDE.md). A grep can't distinguish a provider *reference* (e.g. 'see CLAUDE.md') from a provider *instruction*, so the absence is verified at review. Artifact: AGENTS.md.",
-      "violation_tests": []
+      "violation_evidence": null,
+      "violation_tests": [
+        "crates/cli/tests/provider_instructions.rs::rejects_directives_beside_references"
+      ]
     },
     "CKSPEC-AGENT-003": {
       "checks": [
