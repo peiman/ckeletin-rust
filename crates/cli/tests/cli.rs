@@ -720,15 +720,57 @@ fn catalog_json_is_a_success_envelope() {
     assert_eq!(v["command"], "catalog");
 }
 
+// A leaf name alone cannot distinguish e.g. invoice validate from customer validate.
+fn check_catalog_paths(data: &serde_json::Value, paths: &[Vec<String>]) -> Result<(), String> {
+    for path in paths {
+        let mut node = data;
+        for (index, name) in path.iter().enumerate() {
+            let mut matches = node["commands"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|item| item["name"].as_str() == Some(name.as_str()));
+            node = matches
+                .next()
+                .ok_or_else(|| format!("missing visible command {}", path[..=index].join(" ")))?;
+            if matches.next().is_some() {
+                return Err(format!(
+                    "duplicate catalog command {}",
+                    path[..=index].join(" ")
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn catalog_rejects_missing_nested_path() {
+    let paths = vec![
+        vec!["customer".to_owned(), "validate".to_owned()],
+        vec!["invoice".to_owned(), "validate".to_owned()],
+    ];
+    let mut data = serde_json::json!({"commands": [
+        {"name": "customer", "commands": [{"name": "validate"}]},
+        {"name": "invoice", "commands": []}
+    ]});
+    assert_eq!(
+        check_catalog_paths(&data, &paths),
+        Err("missing visible command invoice validate".to_owned())
+    );
+    data["commands"][1]["commands"] = serde_json::json!([{"name": "validate"}]);
+    check_catalog_paths(&data, &paths).unwrap();
+}
+
 #[test]
 fn catalog_json_lists_every_subcommand() {
-    // The catalog is derived from the same clap tree the parser uses, so it
-    // must contain every subcommand — including itself (self-referential).
+    // Preserve the scaffold smoke checks even if a command disappears from both surfaces.
     let assert = cmd()
         .args(["--output", "json", "catalog"])
         .assert()
         .success();
     let v = parse_json_stdout(&assert);
+    check_catalog_paths(&v["data"], &commands::visible_command_paths()).unwrap();
     let commands = v["data"]["commands"]
         .as_array()
         .expect("data.commands must be array");

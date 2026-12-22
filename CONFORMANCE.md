@@ -131,7 +131,7 @@ failing status with the expected path. The restored workspace must pass.
 | CKSPEC-AGENT-003 | Provider-specific guides follow provider guidance | declared | `CLAUDE.md` references `AGENTS.md` |
 | CKSPEC-AGENT-004 | Agent guide completeness | declared | Review the instructions against real build, test and troubleshooting tasks |
 | CKSPEC-AGENT-005 | CLI as the agent interface | declared | `--output json` machine-readable mode; no protocol layer required |
-| CKSPEC-AGENT-006 | Machine-readable command catalog | declared | `catalog` command emits the cross-impl schema via the OUT-002 envelope, derived from the clap command tree. Optional exclusive_groups and value_count omitted. |
+| CKSPEC-AGENT-006 | Machine-readable command catalog | declared | The CLI test compares emitted JSON with visible clap paths recursively. Flag completeness remains open. Optional exclusive_groups and value_count omitted. |
 | CKSPEC-AGENT-007 | Scaffold artifact ownership boundary | declared | `init.sh` strips upstream-only evidence/prose at scaffold time, keeps `.ckeletin/` + `ckeletin-project.toml`, and keeps upstream-only-applicability artifacts inert (slug-guarded conform recipes, `github.repository`-gated spec-drift); asserted by `init_smoke` |
 
 ---

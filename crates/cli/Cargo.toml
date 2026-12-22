@@ -13,6 +13,7 @@ path = "src/main.rs"
 commands = { path = "../commands" }
 
 [dev-dependencies]
+commands = { path = "../commands", features = ["test-support"] }
 regex = "1"
 assert_cmd = { workspace = true }
 predicates = { workspace = true }

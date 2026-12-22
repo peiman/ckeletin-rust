@@ -1,8 +1,6 @@
-//! `catalog` command — emits the machine-readable command catalog
-//! (CKSPEC-AGENT-006), derived from the SAME clap command tree the parser uses
-//! (`Cli::command()`). Because the catalog and the parser read one tree, the
-//! catalog cannot drift from the actual command set — anti-drift is structural,
-//! not tested-in.
+//! The catalog is derived from the parser's clap tree (CKSPEC-AGENT-006).
+//! A traversal or rendering change can still drop a command. The CLI test
+//! compares emitted paths with an independent walk of the parser.
 //!
 //! The `Catalog` types are the framework schema. The clap walk lives in
 //! `.ckeletin/catalog-clap`, so a framework update replaces it. This file
@@ -41,8 +39,7 @@ mod tests {
         // derived project renames it, so we don't hardcode the scaffold name).
         assert!(!catalog.name.is_empty());
 
-        // Every subcommand the parser knows is in the catalog — including
-        // `catalog` itself (self-referential).
+        // Keep explicit smoke checks for the built-in commands.
         let names: Vec<&str> = catalog.commands.iter().map(|c| c.name.as_str()).collect();
         assert!(names.contains(&"ping"));
         assert!(names.contains(&"version"));
