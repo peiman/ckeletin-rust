@@ -1,8 +1,8 @@
-# Ckeletin Spec v0.18.0 — Rust Conformance Report
+# Ckeletin Spec v0.19.0 — Rust Conformance Report
 
 **Implementation:** ckeletin-rust
-**Spec version:** 0.18.0
-**Report date:** 2026-12-21
+**Spec version:** 0.19.0
+**Report date:** 2026-12-22
 **Total:** 48 requirements mapped. Execution and human review are recorded separately.
 
 This report is reconciled with `conformance-mapping.toml` (the machine-readable
@@ -131,7 +131,7 @@ failing status with the expected path. The restored workspace must pass.
 | CKSPEC-AGENT-003 | Provider-specific guides follow provider guidance | declared | `CLAUDE.md` references `AGENTS.md` |
 | CKSPEC-AGENT-004 | Agent guide completeness | declared | Review the instructions against real build, test and troubleshooting tasks |
 | CKSPEC-AGENT-005 | CLI as the agent interface | declared | `--output json` machine-readable mode; no protocol layer required |
-| CKSPEC-AGENT-006 | Machine-readable command catalog | declared | `catalog` command emits the cross-impl schema via the OUT-002 envelope, derived from the clap command tree. Optional exclusive_groups omitted. |
+| CKSPEC-AGENT-006 | Machine-readable command catalog | declared | `catalog` command emits the cross-impl schema via the OUT-002 envelope, derived from the clap command tree. Optional exclusive_groups and value_count omitted. |
 | CKSPEC-AGENT-007 | Scaffold artifact ownership boundary | declared | `init.sh` strips upstream-only evidence/prose at scaffold time, keeps `.ckeletin/` + `ckeletin-project.toml`, and keeps upstream-only-applicability artifacts inert (slug-guarded conform recipes, `github.repository`-gated spec-drift); asserted by `init_smoke` |
 
 ---

@@ -201,7 +201,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: peiman/ckeletin/.github/actions/consumer@dcc6dbbfccab5c4c506fa959b7c7b86479c2afcf
+      - uses: peiman/ckeletin/.github/actions/consumer@07287b5c8fc061f90f2f3909159f94ea97b5d9e5
         with:
           suite: native
 
@@ -240,7 +240,7 @@ jobs:
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov --version 0.8.7 --locked
 
-      - uses: peiman/ckeletin/.github/actions/consumer@dcc6dbbfccab5c4c506fa959b7c7b86479c2afcf
+      - uses: peiman/ckeletin/.github/actions/consumer@07287b5c8fc061f90f2f3909159f94ea97b5d9e5
 
       - name: Remove job temp folder
         if: always()
