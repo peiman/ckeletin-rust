@@ -12,6 +12,26 @@ use infrastructure::{
     output::{self, Output, OutputMode},
 };
 
+/// The CLI integration tests need parser paths independent of the catalog walk.
+/// Keep clap types inside the command layer.
+#[cfg(feature = "test-support")]
+pub fn visible_command_paths() -> Vec<Vec<String>> {
+    use clap::CommandFactory;
+
+    fn walk(parent: &clap::Command, prefix: &[String], paths: &mut Vec<Vec<String>>) {
+        for child in parent.get_subcommands().filter(|cmd| !cmd.is_hide_set()) {
+            let mut path = prefix.to_vec();
+            path.push(child.get_name().to_owned());
+            walk(child, &path, paths);
+            paths.push(path);
+        }
+    }
+
+    let mut paths = Vec::new();
+    walk(&root::Cli::command(), &[], &mut paths);
+    paths
+}
+
 /// JSON shape comes from `[output] envelope` in ckeletin-project.toml.
 /// A missing table keeps the total envelope.
 fn output_mode(json_mode: bool) -> OutputMode {
