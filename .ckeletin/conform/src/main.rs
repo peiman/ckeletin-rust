@@ -478,7 +478,12 @@ fn project_report(
                 enforcement_level: r.enforcement_level.clone(),
                 evidence: r.evidence.clone(),
                 status: r.status.clone(),
-                violation_evidence: r.violation_evidence.clone(),
+                // The spec reader accepts absent evidence as null, never as blank text.
+                violation_evidence: r
+                    .violation_evidence
+                    .as_ref()
+                    .filter(|text| !text.trim().is_empty())
+                    .cloned(),
                 violation_tests: r.violation_tests.clone(),
             },
         );
@@ -1441,6 +1446,31 @@ mod tests {
                     == 1,
                 status == "declared",
                 "{status}"
+            );
+        }
+    }
+
+    #[test]
+    fn published_evidence_is_null_for_blank_text_beside_a_violation_test() {
+        for text in ["", "  ", "The test checks the emitted catalog."] {
+            let mapping = Mapping {
+                spec_version: "0.19.0".into(),
+                requirements: BTreeMap::from([(
+                    "test".into(),
+                    RequirementMapping {
+                        status: "declared".into(),
+                        violation_tests: vec!["tests/cli.rs::catalog".into()],
+                        violation_evidence: Some(text.into()),
+                        ..Default::default()
+                    },
+                )]),
+            };
+            let report = project_report(&mapping, "impl".into(), "d".repeat(64));
+            let row = &report.requirements["test"];
+            assert_eq!(row.violation_tests, ["tests/cli.rs::catalog"]);
+            assert_eq!(
+                row.violation_evidence.as_deref(),
+                (!text.trim().is_empty()).then_some(text)
             );
         }
     }
