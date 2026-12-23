@@ -2,7 +2,7 @@
 # Used by `just conform` to generate the conformance report.
 # Format agreed between ckeletin-go and ckeletin-rust architects.
 
-spec_version = "0.19.0"
+spec_version = "0.20.0"
 
 # ═══════════════════════════════════════════════════════════════
 # Architecture (CKSPEC-ARCH-001 through CKSPEC-ARCH-007)
@@ -346,10 +346,10 @@ violation_evidence = ".ckeletin/scripts/init.sh (the strip step) and .ckeletin/c
 title = "CHANGELOG.md in repository root"
 status = "declared"
 enforcement_level = "script"
-evidence = "CHANGELOG.md exists at root."
+evidence = "The conformance command reads and validates the root CHANGELOG.md. Whether maintainers treat it as authoritative requires separate evidence."
 checks = ["test -f CHANGELOG.md"]
 violation_tests = []
-violation_evidence = "The `test -f CHANGELOG.md` check is run by `just conform` (CI conform job); a missing CHANGELOG.md fails the check and conform exits non-zero."
+violation_evidence = "Before running mapped commands, .ckeletin/conform/src/main.rs reads CHANGELOG.md and invokes .ckeletin/conform/src/changelog.rs. A missing root file or invalid history stops both just conform and just conform-report."
 
 [requirements.CKSPEC-CL-002]
 title = "Keep a Changelog format"

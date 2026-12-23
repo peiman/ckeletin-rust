@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The conformance report targets spec 0.19.0. The catalog omits the optional `exclusive_groups` and `value_count` fields. Callers cannot infer flag relationships or total positional counts from their absence.
+- The conformance report targets spec 0.20.0. CL-001 separates the root changelog check from the review of which history maintainers treat as authoritative.
+
+- The catalog omits the optional `exclusive_groups` and `value_count` fields. Callers cannot infer flag relationships or total positional counts from their absence.
+
+- The v0.4.0 entry now explains how to migrate v0.3.0 applications and recover the lockfile after a failed framework update.
 
 - The CLI tests check direct provider instructions in `AGENTS.md` even beside a file reference. Other wording needs review.
 
