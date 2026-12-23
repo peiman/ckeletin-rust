@@ -24,10 +24,14 @@ fi
 # script (step 2 below) so if it's absent, this is a derived project.
 # Pass `force=true` as the second argument to bypass (use with care).
 FORCE="${2:-false}"
-if ! grep -q "peiman/ckeletin-rust" Cargo.toml 2>/dev/null; then
+if ! repository=$(bash "$(dirname "${BASH_SOURCE[0]}")/workspace-repository.sh"); then
+    echo "Cannot read workspace.package.repository in Cargo.toml." >&2
+    exit 1
+fi
+if [[ "${repository%.git}" != "https://github.com/peiman/ckeletin-rust" ]]; then
     if [ "$FORCE" != "true" ]; then
         echo "Error: this repo no longer looks like the ckeletin-rust scaffold" \
-             "(the upstream slug 'peiman/ckeletin-rust' is absent from Cargo.toml)."
+             "(workspace.package.repository identifies a different project)."
         echo "If this is a fresh clone that was already init'd, do not run init again."
         echo "To force (e.g. re-init intentionally): just init name=$NAME force=true"
         exit 1

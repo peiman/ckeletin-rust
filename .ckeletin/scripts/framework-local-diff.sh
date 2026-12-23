@@ -34,7 +34,11 @@ write_marker() {
 
 # Split so a tree-wide replace of the upstream slug does not retarget the guard.
 UPSTREAM_SLUG="peiman/ckeletin-""rust"
-if [ -f Cargo.toml ] && grep -q "$UPSTREAM_SLUG" Cargo.toml; then
+if ! repository=$(bash "$(dirname "${BASH_SOURCE[0]}")/workspace-repository.sh"); then
+    echo "Cannot read workspace.package.repository in Cargo.toml." >&2
+    exit 1
+fi
+if [[ "${repository%.git}" == "https://github.com/$UPSTREAM_SLUG" ]]; then
     echo "This is the ${UPSTREAM_SLUG} upstream repository itself — framework update does not apply here."
     write_marker exempt
     exit 0

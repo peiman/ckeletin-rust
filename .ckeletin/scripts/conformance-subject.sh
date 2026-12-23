@@ -4,21 +4,7 @@ expected=$1
 recipe=$2
 action=$3
 
-# Read the scaffold's single-line workspace.package.repository declaration.
-# Mentions in comments, dependency URLs and other tables carry no authority.
-if [[ ! -f Cargo.toml ]] || ! repository=$(awk '
-    /^[[:space:]]*\[/ {
-        package_table = ($0 ~ /^[[:space:]]*\[[[:space:]]*workspace[.]package[[:space:]]*\][[:space:]]*(#.*)?$/)
-    }
-    package_table && /^[[:space:]]*repository[[:space:]]*=/ {
-        sub(/^[[:space:]]*repository[[:space:]]*=[[:space:]]*/, "")
-        if (!match($0, /^"[^"\\[:space:]]+"|^\047[^\047[:space:]]+\047/)) exit 1
-        value = substr($0, 2, RLENGTH-2)
-        if (substr($0, RLENGTH+1) !~ /^[[:space:]]*(#.*)?$/) exit 1
-        count++
-    }
-    END { if (count != 1) exit 1; print value }
-' Cargo.toml); then
+if ! repository=$(bash "$(dirname "${BASH_SOURCE[0]}")/workspace-repository.sh"); then
     echo "Conformance failed. Cannot read workspace.package.repository in Cargo.toml and cannot determine the subject. Reference check verified nothing." >&2
     exit 1
 fi

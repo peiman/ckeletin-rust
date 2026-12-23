@@ -10,7 +10,7 @@
 //!
 //! ## Upstream detection
 //!
-//! If root `Cargo.toml` contains `peiman/ckeletin-rust`, this IS the upstream
+//! If the workspace package repository names the upstream, this is the reference
 //! repo and the scan is skipped — the literal is intentional there.
 //!
 //! ## Scanned files
@@ -38,7 +38,7 @@ use std::path::{Path, PathBuf};
 pub const SCAFFOLD_IDENTITY: &str = "ckeletin-rust";
 
 /// The upstream fingerprint in root Cargo.toml.
-const UPSTREAM_SLUG: &str = "peiman/ckeletin-rust";
+const UPSTREAM: &str = "https://github.com/peiman/ckeletin-rust";
 
 /// Outcome of [`scan_for_leftovers`].
 #[derive(Debug, PartialEq)]
@@ -54,8 +54,8 @@ pub enum ScanOutcome {
 
 /// Scan `workspace_root` for residual scaffold identity literals.
 ///
-/// Returns [`ScanOutcome::Upstream`] when the root `Cargo.toml` contains the
-/// upstream slug (this IS the scaffold, not a consumer).  Otherwise scans all
+/// Returns [`ScanOutcome::Upstream`] when the root `Cargo.toml` identifies the
+/// upstream repository (this IS the scaffold, not a consumer).  Otherwise scans all
 /// functional files and returns [`ScanOutcome::Clean`] or
 /// [`ScanOutcome::Leftovers`].
 pub fn scan_for_leftovers(workspace_root: &Path) -> ScanOutcome {
@@ -82,11 +82,21 @@ pub fn scan_for_leftovers(workspace_root: &Path) -> ScanOutcome {
 
 /// True when the root `Cargo.toml` identifies this as the upstream scaffold.
 fn is_upstream_repo(workspace_root: &Path) -> bool {
-    let cargo_toml = workspace_root.join("Cargo.toml");
-    match std::fs::read_to_string(&cargo_toml) {
-        Ok(content) => content.contains(UPSTREAM_SLUG),
-        Err(_) => false,
-    }
+    repository(workspace_root)
+        .is_some_and(|url| url.strip_suffix(".git").unwrap_or(&url) == UPSTREAM)
+}
+
+fn repository(root: &Path) -> Option<String> {
+    let source = std::fs::read_to_string(root.join("Cargo.toml")).ok()?;
+    let manifest = source.parse::<toml::Table>().ok()?;
+    Some(
+        manifest
+            .get("workspace")?
+            .get("package")?
+            .get("repository")?
+            .as_str()?
+            .to_owned(),
+    )
 }
 
 // A linked worktree has a .git file instead of a directory.
@@ -187,6 +197,14 @@ fn scan_file(path: &Path, workspace_root: &Path) -> Option<Vec<String>> {
             continue;
         }
 
+        // A consumer URL can share a prefix with the scaffold. Keep scanning
+        // every other line, including build scripts and workflow commands.
+        if display == "Cargo.toml"
+            && trimmed.starts_with("repository")
+            && repository(workspace_root).is_some_and(|url| line.contains(&url))
+        {
+            continue;
+        }
         if line.contains(SCAFFOLD_IDENTITY) {
             hits.push(format!(
                 "{display}:{lineno}: found scaffold identity literal `{SCAFFOLD_IDENTITY}` — \
@@ -226,7 +244,7 @@ mod tests {
     fn upstream_detection_by_cargo_toml() {
         let ws = make_workspace(&[(
             "Cargo.toml",
-            "repository = \"https://github.com/peiman/ckeletin-rust\"\n",
+            "[workspace.package]\nrepository = \"https://github.com/peiman/ckeletin-rust\"\n",
         )]);
         assert!(is_upstream_repo(ws.path()));
     }
@@ -235,9 +253,19 @@ mod tests {
     fn consumer_cargo_toml_not_upstream() {
         let ws = make_workspace(&[(
             "Cargo.toml",
-            "repository = \"https://github.com/peiman/myapp\"\n",
+            "[workspace.package]\nrepository = \"https://github.com/peiman/ckeletin-rust-next\"\n# peiman/ckeletin-rust\n",
         )]);
         assert!(!is_upstream_repo(ws.path()));
+        assert_eq!(scan_for_leftovers(ws.path()), ScanOutcome::Clean);
+        std::fs::write(
+            ws.path().join("Justfile"),
+            "build: \n    cargo build -p ckeletin-rust",
+        )
+        .unwrap();
+        assert!(matches!(
+            scan_for_leftovers(ws.path()),
+            ScanOutcome::Leftovers(_)
+        ));
     }
 
     #[test]

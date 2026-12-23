@@ -48,7 +48,7 @@ fn init_repo(dir: &Path, version: &str) {
     git(dir, &["config", "user.name", "ckeletin test"]);
     fs::write(dir.join(".ckeletin/VERSION"), format!("{version}\n")).unwrap();
     fs::write(dir.join(".ckeletin/f"), "a\n").unwrap();
-    fs::write(dir.join("Cargo.toml"), "[package]\nname = \"down\"\n").unwrap();
+    fs::write(dir.join("Cargo.toml"), "[workspace.package]\nrepository = 'https://github.com/peiman/ckeletin-rust-next'\n# peiman/ckeletin-rust\n").unwrap();
     git(dir, &["add", "-A"]);
     git(dir, &["commit", "-m", "c1"]);
 }
@@ -327,7 +327,7 @@ fn upstream_repository_is_exempt() {
     init_repo(&dir, "0.1.0");
     fs::write(
         dir.join("Cargo.toml"),
-        "[package]\nname = \"ckeletin-rust\"\nrepository = \"peiman/ckeletin-rust\"\n",
+        "[workspace.package]\nrepository = \"https://github.com/peiman/ckeletin-rust.git\"\n",
     )
     .unwrap();
     let notice = run_script(&dir, &[], &[]);

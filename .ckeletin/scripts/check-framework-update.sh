@@ -102,7 +102,10 @@ fi
 # rewrites it in the root Cargo.toml, so a manifest that still names it is
 # this repository. Split so a tree-wide rewrite does not retarget the guard.
 UPSTREAM_SLUG="peiman/ckeletin-""rust"
-if [ -f Cargo.toml ] && grep -q "$UPSTREAM_SLUG" Cargo.toml; then
+if ! repository=$(bash "$(dirname "${BASH_SOURCE[0]}")/workspace-repository.sh"); then
+    finish_exempt "unknown identity" "Cannot read workspace.package.repository in Cargo.toml."
+fi
+if [[ "${repository%.git}" == "https://github.com/$UPSTREAM_SLUG" ]]; then
     finish_exempt "upstream repository" "This is the ${UPSTREAM_SLUG} upstream repository itself — framework update check does not apply here."
 fi
 

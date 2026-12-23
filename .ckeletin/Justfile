@@ -343,7 +343,7 @@ ckeletin-update version="HEAD" discard_local="false" commit="true":
     MARK=$(mktemp)
     cleanup_mark() { rm -f "$MARK"; }
     trap cleanup_mark EXIT
-    bash .ckeletin/scripts/framework-local-diff.sh update "$REQ_DISCARD" "{{ckeletin_upstream_url}}" "$MARK"
+    bash {{quote(source_directory() / "scripts/framework-local-diff.sh")}} update "$REQ_DISCARD" "{{ckeletin_upstream_url}}" "$MARK"
     state=$(cat "$MARK")
     cleanup_mark
     trap - EXIT
@@ -424,7 +424,7 @@ ckeletin-update-dry-run version="HEAD":
     MARK=$(mktemp)
     cleanup_mark() { rm -f "$MARK"; }
     trap cleanup_mark EXIT
-    bash .ckeletin/scripts/framework-local-diff.sh dry-run false "{{ckeletin_upstream_url}}" "$MARK"
+    bash {{quote(source_directory() / "scripts/framework-local-diff.sh")}} dry-run false "{{ckeletin_upstream_url}}" "$MARK"
     state=$(cat "$MARK")
     cleanup_mark
     trap - EXIT
@@ -461,7 +461,7 @@ ckeletin-update-check-compatibility version="HEAD":
     MARK=$(mktemp)
     cleanup_mark() { rm -f "$MARK"; }
     trap cleanup_mark EXIT
-    bash .ckeletin/scripts/framework-local-diff.sh compatibility false "{{ckeletin_upstream_url}}" "$MARK"
+    bash {{quote(source_directory() / "scripts/framework-local-diff.sh")}} compatibility false "{{ckeletin_upstream_url}}" "$MARK"
     state=$(cat "$MARK")
     cleanup_mark
     trap - EXIT

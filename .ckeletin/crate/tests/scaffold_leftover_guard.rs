@@ -32,7 +32,7 @@
 //!
 //! ## Upstream repo
 //!
-//! Detected by the presence of `peiman/ckeletin-rust` in root `Cargo.toml`
+//! Detected by the workspace package repository in root `Cargo.toml`
 //! (same mechanism the Justfile guards use). On the upstream repo the scan
 //! is SKIPPED loudly — the literal is legitimate there.
 
@@ -58,7 +58,7 @@ fn make_fixture(files: &[(&str, &str)]) -> TempDir {
 
 // ── Fixture 1: upstream repo → scan skipped ───────────────────────────────────
 
-/// On the upstream repo (root Cargo.toml contains `peiman/ckeletin-rust`) the
+/// On the upstream repo (workspace package repository identifies the scaffold) the
 /// scan must be skipped loudly. The literal is the self-detection fingerprint
 /// and is intentional everywhere in the framework.
 #[test]
@@ -66,7 +66,7 @@ fn upstream_repo_scan_is_skipped() {
     let ws = make_fixture(&[
         (
             "Cargo.toml",
-            r#"[workspace]
+            r#"[workspace.package]
 repository = "https://github.com/peiman/ckeletin-rust"
 "#,
         ),
