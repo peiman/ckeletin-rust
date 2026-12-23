@@ -362,6 +362,28 @@ just ckeletin-update
 
 An update replaces `.ckeletin/` only. It stops when that tree has uncommitted changes, or a committed difference from the recorded version. `just ckeletin-update discard_local=true` discards a committed difference and says so. It does not discard uncommitted work.
 
+An older updater can mistake a template credit in `Cargo.toml` for the
+upstream repository. If it says the update does not apply, first check
+`workspace.package.repository`. It must identify your own project.
+Multiline strings and escapes need Python 3.11+ or `tomli` for TOML parsing.
+
+For a one-time migration, use a separate, trusted checkout of the fixed
+framework at the exact commit you want to install. Run these commands
+from the consumer root with the usual `ckeletin-upstream` remote configured.
+Set `checkout` to that absolute path and `revision` to its full commit ID.
+
+```bash
+recipe="$checkout/.ckeletin/Justfile"
+just --working-directory "$PWD" --justfile "$recipe" ckeletin-update-dry-run "$revision"
+just --working-directory "$PWD" --justfile "$recipe" ckeletin-update-check-compatibility "$revision"
+just --working-directory "$PWD" --justfile "$recipe" ckeletin-update "$revision"
+```
+
+Continue only after each preceding command succeeds. This uses the new
+identity check before downloading, preserving the local change checks.
+Confirm the result shows `updated`, `kept: true` and your exact
+`target_revision`. Subsequent updates use the ordinary project recipe.
+
 In `just ckeletin-check-update json`, `update_available` compares versions.
 `upstream_revision` identifies the Git commit used to read the upstream
 version. Two commits can carry the same version. The update command resolves

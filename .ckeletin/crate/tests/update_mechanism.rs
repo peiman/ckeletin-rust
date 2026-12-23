@@ -226,7 +226,7 @@ fn make_consumer(consumer_path: &Path, upstream_bare: &Path, initial_version: &s
     // Workspace Cargo.toml — slug is NOT the upstream slug (simulates an init'd project).
     std::fs::write(
         consumer_path.join("Cargo.toml"),
-        "[workspace]\nmembers = [\".ckeletin/crate\"]\n\n[workspace.metadata]\nrepository = \"https://github.com/peiman/testproject\"\n",
+        "[workspace]\nmembers = [\".ckeletin/crate\"]\n\n[workspace.package]\nrepository = \"https://github.com/peiman/ckeletin-rust-next\"\n# peiman/ckeletin-rust\n",
     )
     .unwrap();
 
@@ -602,6 +602,7 @@ fn copy_framework_update_files(ck: &Path) {
     std::fs::create_dir_all(&scripts).unwrap();
     for name in [
         "framework-local-diff.sh",
+        "workspace-repository.sh",
         "framework-lock.sh",
         "report-hook-drift.sh",
         "update-validate.sh",
@@ -1464,4 +1465,52 @@ fn repeating_the_same_update_keeps_the_commit_and_the_index() {
     assert_eq!(git(dir, &["ls-files", "--stage"]), before);
     assert_eq!(std::fs::read(dir.join("Cargo.lock")).unwrap(), lock);
     assert_eq!(std::fs::read(dir.join("mine.txt")).unwrap(), b"draft");
+}
+
+#[test]
+fn external_recipe_can_replace_an_installed_guard_that_exempts_the_consumer() {
+    if !require_just("external_recipe") {
+        return;
+    }
+    let fixture = update_fixture(None);
+    let project = &fixture.consumer;
+    let upstream = fixture._tmp.path().join("upstream.git");
+    let guard = ".ckeletin/scripts/framework-local-diff.sh";
+    let fixed = std::fs::read_to_string(project.join(guard)).unwrap();
+    // Model the old false success in the actual recorded baseline on both sides.
+    let exempt = "echo exempt > \"$4\"\n";
+    let legacy = [(guard, exempt), (".ckeletin/VERSION", "1.0.1")];
+    upstream_add_commit(&upstream, "old guard", &legacy, &[]);
+    for (name, body) in legacy {
+        std::fs::write(project.join(name), body).unwrap();
+    }
+    commit_all(project, "install old guard");
+    upstream_add_commit(
+        &upstream,
+        "fix",
+        &[(guard, &fixed), (".ckeletin/VERSION", "1.0.2")],
+        &[],
+    );
+    let target = git(&upstream, &["rev-parse", "main"]);
+    let head = git(project, &["rev-parse", "HEAD"]);
+    let old = run_just(project, &["ckeletin-update", target.trim()]);
+    assert!(old.status.success());
+    assert_eq!(git(project, &["rev-parse", "HEAD"]), head);
+    let recipe = workspace_root().join(".ckeletin/Justfile");
+    let migrated = run_just(
+        project,
+        &[
+            "--working-directory",
+            project.to_str().unwrap(),
+            "--justfile",
+            recipe.to_str().unwrap(),
+            "ckeletin-update",
+            target.trim(),
+        ],
+    );
+    assert!(migrated.status.success(), "{migrated:?}");
+    let result = parse_update_result(&String::from_utf8_lossy(&migrated.stdout));
+    assert_eq!(result["status"], "updated");
+    assert_eq!(result["target_revision"], target.trim());
+    assert_eq!(std::fs::read_to_string(project.join(guard)).unwrap(), fixed);
 }

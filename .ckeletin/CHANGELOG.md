@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- A template credit or a similar repository name no longer skips framework updates. Update checks and conformance use the workspace package repository. Older consumers can use the trusted upstream recipe once, as described in the README.
+
 - Version comparisons identify the upstream revision. Update results identify the selected commit even when the framework version stays the same. Equal versions no longer imply that the framework files match.
 
 - Conformance recipes identify a consumer by the workspace repository. Missing identity stops the check. A comment mentioning the upstream repository no longer runs a reference check.

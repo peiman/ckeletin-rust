@@ -47,13 +47,12 @@ fn conform_noops_in_a_consumer_repo() {
 
     let root = workspace_root();
 
-    // Upstream-only, like update_guard: this test simulates a consumer by copying
-    // the upstream repo and stripping the slug. When it rides along inside an
-    // already-init'd project (init-smoke runs the new project's full suite), the
-    // slug is already gone and there's nothing to strip — skip there.
-    let root_manifest =
-        std::fs::read_to_string(std::path::Path::new(&root).join("Cargo.toml")).unwrap_or_default();
-    if !root_manifest.contains("peiman/ckeletin-rust") {
+    // Only the reference tree ships this fixture. A credit in a consumer
+    // manifest must never activate reference-only tests during an upgrade.
+    if !std::path::Path::new(&root)
+        .join("conformance/requirements.json")
+        .is_file()
+    {
         eprintln!("SKIP conform_guard: not the ckeletin-rust upstream repo (derived project)");
         return;
     }

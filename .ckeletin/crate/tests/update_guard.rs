@@ -9,9 +9,8 @@
 //! that produces it is meaningless (it would add a `ckeletin-upstream` remote
 //! pointing at itself and re-checkout its own `.ckeletin/`). This mirrors
 //! ckeletin-go's `task ckeletin:update` guard, which compares the go.mod module
-//! path to the upstream module. The Rust analog is the CLI crate name: `just
-//! init` renames `crates/cli/Cargo.toml`'s `name` away from `ckeletin-rust`, so
-//! a still-named `ckeletin-rust` CLI crate is the upstream-repo fingerprint.
+//! path to the upstream module. Rust checks the actual
+//! workspace package repository, ignoring comments and similarly named projects.
 //!
 //! The harness copies the scaffold to a temp dir WITHOUT `.git` and runs the
 //! recipes there. The guard short-circuits before any git command, so a guarded
@@ -58,14 +57,12 @@ fn update_recipes_refuse_to_run_on_upstream_repo() {
 
     let root = workspace_root();
 
-    // Upstream-only, like init_smoke: the guard fires on the `peiman/ckeletin-rust`
-    // slug, which `just init` rewrites in derived projects. When this test rides
-    // along inside an init'd project (e.g. the init-smoke harness runs the new
-    // project's full suite), the slug is gone, so the guard would NOT fire and the
-    // assertions below would not hold. Skip rather than fail in that context.
-    let root_manifest =
-        std::fs::read_to_string(std::path::Path::new(&root).join("Cargo.toml")).unwrap_or_default();
-    if !root_manifest.contains("peiman/ckeletin-rust") {
+    // Only the reference tree ships this fixture. A credit in a consumer
+    // manifest must never activate reference-only tests during an upgrade.
+    if !std::path::Path::new(&root)
+        .join("conformance/requirements.json")
+        .is_file()
+    {
         eprintln!("SKIP update_guard: not the ckeletin-rust upstream repo (derived project)");
         return;
     }
@@ -87,7 +84,7 @@ fn update_recipes_refuse_to_run_on_upstream_repo() {
         .expect("rsync failed");
     assert!(status.success(), "rsync copy failed");
 
-    // The copy keeps the upstream CLI crate name, so every update recipe must
+    // The copy keeps the upstream repository, so every update recipe must
     // detect "this is upstream" and bail cleanly.
     for recipe in [
         "ckeletin-update",
@@ -148,4 +145,28 @@ fn update_recipes_refuse_to_run_on_upstream_repo() {
         parsed["reason"].is_string(),
         "JSON guard must include a reason field, got: {parsed}"
     );
+}
+
+#[test]
+fn repository_examples_do_not_identify_the_workspace() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = std::path::PathBuf::from(workspace_root())
+        .join(".ckeletin/scripts/workspace-repository.sh");
+    let upstream = "https://github.com/peiman/ckeletin-rust";
+    let consumer = format!("{upstream}-next");
+    for (real, example) in [(upstream, consumer.as_str()), (consumer.as_str(), upstream)] {
+        for quote in ["'''", r#"""""#] {
+            let text = format!(
+                "[workspace.package]\nrepository = '{real}'\ndescription = {quote}\n[workspace.package]\nrepository = '{example}'\n{quote}\n"
+            );
+            std::fs::write(dir.path().join("Cargo.toml"), text).unwrap();
+            let result = Command::new("bash")
+                .arg(&script)
+                .current_dir(dir.path())
+                .output()
+                .unwrap();
+            assert!(result.status.success(), "{result:?}");
+            assert_eq!(String::from_utf8(result.stdout).unwrap().trim(), real);
+        }
+    }
 }
