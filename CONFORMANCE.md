@@ -1,8 +1,8 @@
-# Ckeletin Spec v0.19.0 — Rust Conformance Report
+# Ckeletin Spec v0.20.0 — Rust Conformance Report
 
 **Implementation:** ckeletin-rust
-**Spec version:** 0.19.0
-**Report date:** 2026-12-22
+**Spec version:** 0.20.0
+**Report date:** 2026-12-23
 **Total:** 48 requirements mapped. Execution and human review are recorded separately.
 
 This report is reconciled with `conformance-mapping.toml` (the machine-readable

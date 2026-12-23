@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The conformance report targets spec 0.19.0. The catalog omits the optional `exclusive_groups` and `value_count` fields. Callers cannot infer flag relationships or total positional counts from their absence.
+- The conformance report targets spec 0.20.0. CL-001 separates the root changelog check from the review of which history maintainers treat as authoritative.
+
+- The catalog omits the optional `exclusive_groups` and `value_count` fields. Callers cannot infer flag relationships or total positional counts from their absence.
+
+- The v0.4.0 entry now explains how to migrate v0.3.0 applications and recover the lockfile after a failed framework update.
 
 - The CLI tests check direct provider instructions in `AGENTS.md` even beside a file reference. Other wording needs review.
 
@@ -55,6 +59,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Consumer acceptance now tests upgrades from v0.4.0. It verifies that a framework edit committed locally stays protected even if it matches unreleased upstream work, and that restoring the original framework allows the upgrade to proceed.
 
 ## [0.4.0] - 2026-12-13
+
+**Upgrading a v0.3.0 application to framework 0.2.42 requires a migration.**
+Start on a clean branch and save a copy of `Cargo.lock` outside the checkout.
+The stock application fails to compile after a framework-only update. The old
+updater can regenerate the lockfile during rollback. If the update fails,
+restore your saved lockfile and run `cargo build --workspace --locked` on
+the previous version before retrying.
+
+Before updating, adapt the application to the new fields and CI checks.
+The [tested demo migration](https://github.com/peiman/ckeletin/blob/43c7bdf21c31076572156ab6dd7364b804a23821/acceptance/released.py#L64-L112)
+uses these defaults for the stock application.
+
+- In `crates/cli/src/catalog.rs`, give flags empty `aliases` and set `value_type`
+  and `help_heading` to `None`. Give commands empty `aliases`, `positional_args`
+  and `valid_args`, with `help_heading` set to `None`. Set `external_subcommands`
+  to `false` on commands and the root catalog.
+- In `crates/cli/src/main.rs`, set `file_best_effort` to `false` in the logging configuration.
+- Adapt the v0.4.0 CI workflow to your project, including the secret scan gate.
+  Use your project's temporary directory prefix in `.github/CI_TEMP_PREFIX`
+  and the workflows. Copy `.github/gitleaks_8.30.1.sha256` from v0.4.0.
 
 ### Changed
 
