@@ -721,8 +721,11 @@ fn catalog_json_is_a_success_envelope() {
 }
 
 // A leaf name alone cannot distinguish e.g. invoice validate from customer validate.
-fn check_catalog_paths(data: &serde_json::Value, paths: &[Vec<String>]) -> Result<(), String> {
-    for path in paths {
+fn check_catalog_paths(
+    data: &serde_json::Value,
+    paths: &[commands::VisibleCommand],
+) -> Result<(), String> {
+    for commands::VisibleCommand { path, flags } in paths {
         let mut node = data;
         for (index, name) in path.iter().enumerate() {
             let mut matches = node["commands"]
@@ -740,16 +743,51 @@ fn check_catalog_paths(data: &serde_json::Value, paths: &[Vec<String>]) -> Resul
                 ));
             }
         }
+        let field = if path.is_empty() {
+            "global_flags"
+        } else {
+            "flags"
+        };
+        for flag in flags {
+            let label = format!(
+                "{} --{}",
+                if path.is_empty() {
+                    "global".to_owned()
+                } else {
+                    path.join(" ")
+                },
+                flag.long
+            );
+            let mut matches = node[field]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|item| item["long"].as_str() == Some(&flag.long));
+            let item = matches
+                .next()
+                .ok_or_else(|| format!("{label}: missing flag"))?;
+            if matches.next().is_some() {
+                return Err(format!("{label}: duplicate flag"));
+            }
+            for (key, expected) in [
+                ("required", flag.required),
+                ("takes_value", flag.takes_value),
+            ] {
+                if item[key].as_bool() != Some(expected) {
+                    return Err(format!("{label}: expected {key}={expected}"));
+                }
+            }
+        }
     }
     Ok(())
 }
 
 #[test]
 fn catalog_rejects_missing_nested_path() {
-    let paths = vec![
-        vec!["customer".to_owned(), "validate".to_owned()],
-        vec!["invoice".to_owned(), "validate".to_owned()],
-    ];
+    let paths = ["customer", "invoice"].map(|parent| commands::VisibleCommand {
+        path: vec![parent.to_owned(), "validate".to_owned()],
+        flags: vec![],
+    });
     let mut data = serde_json::json!({"commands": [
         {"name": "customer", "commands": [{"name": "validate"}]},
         {"name": "invoice", "commands": []}
@@ -763,6 +801,43 @@ fn catalog_rejects_missing_nested_path() {
 }
 
 #[test]
+fn catalog_rejects_wrong_local_flag() {
+    let paths = [commands::VisibleCommand {
+        path: vec!["invoice".to_owned(), "validate".to_owned()],
+        flags: vec![commands::VisibleFlag {
+            long: "label".to_owned(),
+            required: false,
+            takes_value: true,
+        }],
+    }];
+    let flag = serde_json::json!({"long": "label", "required": false, "takes_value": true});
+    let mut data = serde_json::json!({"commands": [
+        {"name": "customer", "commands": [{"name": "validate", "flags": [flag]}]},
+        {"name": "invoice", "commands": [{"name": "validate", "flags": []}]}
+    ]});
+    for (flags, error) in [
+        (serde_json::json!([]), "missing flag"),
+        (serde_json::json!([flag, flag]), "duplicate flag"),
+        (
+            serde_json::json!([{"long":"label","takes_value":true}]),
+            "expected required=false",
+        ),
+        (
+            serde_json::json!([{"long":"label","required":false,"takes_value":false}]),
+            "expected takes_value=true",
+        ),
+    ] {
+        data["commands"][1]["commands"][0]["flags"] = flags;
+        assert_eq!(
+            check_catalog_paths(&data, &paths),
+            Err(format!("invoice validate --label: {error}"))
+        );
+    }
+    data["commands"][1]["commands"][0]["flags"] = serde_json::json!([flag]);
+    check_catalog_paths(&data, &paths).unwrap();
+}
+
+#[test]
 fn catalog_json_lists_every_subcommand() {
     // Preserve the scaffold smoke checks even if a command disappears from both surfaces.
     let assert = cmd()
@@ -770,7 +845,7 @@ fn catalog_json_lists_every_subcommand() {
         .assert()
         .success();
     let v = parse_json_stdout(&assert);
-    check_catalog_paths(&v["data"], &commands::visible_command_paths()).unwrap();
+    check_catalog_paths(&v["data"], &commands::visible_commands()).unwrap();
     let commands = v["data"]["commands"]
         .as_array()
         .expect("data.commands must be array");

@@ -167,7 +167,7 @@ can miss a broken command.
 
 **Per commit.** `git rebase --exec 'just check'` runs the full gate on every commit you rewrite. CI does not repeat that cost: a pull request runs fmt, clippy, `cargo check --workspace --all-targets`, and `just ckeletin-deny-history` (licenses, bans, sources) on each commit. Advisories are checked on the pull request tip by `just check`, not on each historical commit.
 
-**Command catalog (CKSPEC-AGENT-006).** Run `cargo run -p cli -- --output json catalog` to see the catalog derived from clap. A traversal or output change can omit a command. Run `cargo test -p cli --test cli catalog` after adding commands. The tests compare the returned paths with visible parser registrations, including nested commands. Check flag completeness separately.
+**Command catalog (CKSPEC-AGENT-006).** Run `cargo run -p cli -- --output json catalog` to see the catalog derived from clap. A traversal or output change can omit a command. Run `cargo test -p cli --test cli catalog` after adding commands. The tests compare the returned paths with visible parser registrations, including nested commands. They also check visible long flags at each path, including requiredness and whether a value is consumed.
 
 ## Adding a New Command
 
