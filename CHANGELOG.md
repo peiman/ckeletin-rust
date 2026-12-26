@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The update preview now checks the entire workspace before running the project's check with the proposed revision. Previously a narrow check could pass even when installation would roll back a compile failure.
+
 - The universal guide check rejects a missing or blank `AGENTS.md` independently of provider links. Reviewers still assess the instructions.
 
 - The Rust placement regression test now fails if the workspace check ignores a private dependency or a loose source file, prints only a warning, or rejects the fixture for an unrelated reason.

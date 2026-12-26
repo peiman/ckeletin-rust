@@ -1385,6 +1385,73 @@ fn check_failed_reason_includes_the_gate_output() {
     assert_eq!(again_result["committed"], false, "{again_result}");
 }
 
+/// A valid project gate can build just the library. Installation still
+/// checks every workspace binary before exposing the new pin to that gate.
+#[test]
+fn compatibility_checks_workspace_before_project_gate() {
+    if !require_just("compatibility_checks_workspace_before_project_gate") {
+        return;
+    }
+    let fix = update_fixture(None);
+    let dir = &fix.consumer;
+    let upstream = fix._tmp.path().join("upstream.git");
+    let gate = dir.join("Justfile");
+    std::fs::write(
+        &gate,
+        "import '.ckeletin/Justfile'\ncheck:\n    cargo check --lib -q\n",
+    )
+    .unwrap();
+    let bin = ".ckeletin/crate/src/bin/secondary.rs";
+    upstream_add_commit(
+        &upstream,
+        "broken auxiliary binary",
+        &[(bin, "fn main() { compile_error!(\"secondary failed\"); }")],
+        &[],
+    );
+    let preview = run_just(dir, &["ckeletin-update-check-compatibility"]);
+    assert!(!preview.status.success(), "{preview:?}");
+    assert!(
+        String::from_utf8_lossy(&preview.stdout).contains("secondary failed"),
+        "{preview:?}"
+    );
+    assert!(!dir.join(bin).exists());
+}
+
+#[test]
+fn compatibility_checks_new_pin_even_with_identical_framework_files() {
+    if !require_just("compatibility_checks_new_pin_even_with_identical_framework_files") {
+        return;
+    }
+    let fix = update_fixture(None);
+    let dir = &fix.consumer;
+    let upstream = fix._tmp.path().join("upstream.git");
+    let target = git(&upstream, &["rev-parse", "main"]);
+    let gate = dir.join("Justfile");
+    // A missing pin is not a replay. Only a gate that sees the right
+    // candidate can produce this refusal.
+    std::fs::write(
+        &gate,
+        format!("import '.ckeletin/Justfile'\ncheck:\n    grep -qx {target} .ckeletin-imported\n    @echo pin-declined >&2 && exit 1\n"),
+    )
+    .unwrap();
+    let denied = run_just(dir, &["ckeletin-update-check-compatibility"]);
+    assert!(!denied.status.success(), "{denied:?}");
+    assert!(
+        String::from_utf8_lossy(&denied.stdout).contains("pin-declined"),
+        "{denied:?}"
+    );
+    assert!(!dir.join(".ckeletin-imported").exists());
+
+    std::fs::write(
+        gate,
+        format!("import '.ckeletin/Justfile'\ncheck:\n    grep -qx {target} .ckeletin-imported\n"),
+    )
+    .unwrap();
+    let restored = run_just(dir, &["ckeletin-update-check-compatibility", &target]);
+    assert!(restored.status.success(), "{restored:?}");
+    assert!(!dir.join(".ckeletin-imported").exists());
+}
+
 #[test]
 fn hardening_preview_keeps_index_and_working_files() {
     if !require_just("hardening_preview_keeps_index_and_working_files") {

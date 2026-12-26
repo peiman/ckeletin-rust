@@ -448,12 +448,7 @@ ckeletin-update-dry-run version="HEAD":
     echo "Files that would change:"
     git --no-pager diff --stat "HEAD..$CHECKOUT_REF" -- .ckeletin/ || true
 
-# Applies the upstream .ckeletin/ to the working tree, runs the full `just check`
-# gate, then restores your committed framework (via a trap, so restoration
-# happens even on failure or interrupt). Rust needs no import rewriting — crates
-# are referenced by name, not an embedded module path. Mirrors ckeletin-go's
-# `task ckeletin:update:check-compatibility`.
-# Check if the available framework update passes `just check` against your code (no changes kept)
+# Check the workspace and project gate in a disposable copy of the proposed update.
 ckeletin-update-check-compatibility version="HEAD":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -474,7 +469,9 @@ ckeletin-update-check-compatibility version="HEAD":
     git fetch --quiet --no-tags ckeletin-upstream "{{version}}"
     CHECKOUT_REF=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
     echo "Target revision: $CHECKOUT_REF"
-    if [ -z "$(git diff --stat HEAD "$CHECKOUT_REF" -- .ckeletin/)" ]; then
+    # Even identical files can represent a new pin that the project gate checks.
+    if [ -f .ckeletin-imported ] && [ "$(cat .ckeletin-imported)" = "$CHECKOUT_REF" ] && \
+        git diff --quiet HEAD "$CHECKOUT_REF" -- .ckeletin/; then
         echo "Framework is already up to date — nothing to check."
         exit 0
     fi
@@ -496,16 +493,23 @@ ckeletin-update-check-compatibility version="HEAD":
     cd "$preview/project"
     git restore --source="$candidate" --staged --worktree -- .ckeletin/
     refresh_framework_lock
-    # Run the FULL gate (`just check`), not just `cargo check` — so this also
-    # surfaces clippy/test failures a release might introduce (e.g. tightened
-    # lints), giving an early warning before `just ckeletin-update` is run.
+    # Match update-validate.sh. A project can narrow its check recipe to
+    # one binary, but installation always checks the whole workspace first.
     echo "Checking compatibility with framework update ({{version}})..."
+    if ! CHECK_OUTPUT=$(cargo check --workspace 2>&1); then
+        echo "Incompatible — workspace does not compile against the update:"
+        echo "$CHECK_OUTPUT"
+        exit 1
+    fi
+    # Replace any copied symlink before writing the candidate pin.
+    rm -f .ckeletin-imported
+    printf '%s\n' "$candidate" > .ckeletin-imported
     set +e
     CHECK_OUTPUT=$(just check 2>&1)
     CHECK_RESULT=$?
     set -e
     if [ "$CHECK_RESULT" -eq 0 ]; then
-        echo "Compatible — 'just check' passes against the update."
+        echo "Compatible — the workspace compiles and 'just check' passes against the update."
         echo ""
         echo "Changes available:"
         git diff --stat HEAD "$candidate" -- .ckeletin/
