@@ -479,14 +479,19 @@ ckeletin-update-check-compatibility version="HEAD":
     if [ -n "$(printf '%s' "$note" | tr -d '[:space:]')" ]; then
         printf '\n%s\n' "$note"
     fi
-    # Keep both the user's index and the working files out of the preview.
-    # A local shared clone gives the gate normal repository metadata without
-    # copying the object store. Overlay current files, including untracked work.
+    # The project gate may compare HEAD, staged content and working files.
+    # Transfer entries, not the live index file (which can use a split index).
+    # Starting empty preserves staged deletions, even with a new file at that path.
     candidate="$CHECKOUT_REF"
     preview=$(mktemp -d)
     trap 'rm -rf "$preview"' EXIT
+    git ls-files --stage -z > "$preview/entries"
+    # Inherited paths such as GIT_DIR and GIT_INDEX_FILE override git -C.
+    # Read the selected index above, then isolate all operations in the clone.
+    local_vars=$(git rev-parse --local-env-vars)
+    while IFS= read -r name; do unset "$name"; done <<< "$local_vars"
     git clone --quiet --shared --no-checkout . "$preview/project"
-    git -C "$preview/project" read-tree HEAD
+    git -C "$preview/project" update-index -z --index-info < "$preview/entries"
     rsync -a --exclude='/.git' --exclude='/.ckeletin' --exclude='/target' ./ "$preview/project/"
     # shellcheck source=scripts/framework-lock.sh
     source .ckeletin/scripts/framework-lock.sh

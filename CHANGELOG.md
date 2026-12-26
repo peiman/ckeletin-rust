@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A project check that reads staged files now sees the staged content during update preview. Previously it saw the last commit, which could hide a refusal or reject an acceptable update. An exported `GIT_DIR` could also redirect preview writes into your staging area. The preview now clears repository-specific Git variables before creating its copy.
+
 - The update preview now checks the entire workspace before running the project's check with the proposed revision. Previously a narrow check could pass even when installation would roll back a compile failure.
 
 - The universal guide check rejects a missing or blank `AGENTS.md` independently of provider links. Reviewers still assess the instructions.
