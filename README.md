@@ -361,6 +361,12 @@ just ckeletin-update
 | `VERSION` — framework version | `ckeletin-project.toml` — defaults and allowlists |
 
 The compatibility command tries the selected revision in a disposable copy.
+Your check can read committed, staged and working versions of a project file
+separately. A staged deletion remains staged even if you have created another
+file at that path. The preview copies Git entries (paths, modes and object
+IDs). It does not reproduce local index flags such as intent-to-add, Git
+hooks or repository settings.
+
 It refreshes the lockfile and runs `cargo check --workspace` even if your own
 check builds only the CLI. It then writes the proposed `.ckeletin-imported`
 in that copy and runs `just check`. A successful preview does not exercise

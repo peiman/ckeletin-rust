@@ -1452,6 +1452,55 @@ fn compatibility_checks_new_pin_even_with_identical_framework_files() {
     assert!(!dir.join(".ckeletin-imported").exists());
 }
 
+/// Reading the index from HEAD can hide a veto or invent one. Keep the
+/// working policy unchanged while flipping only the staged decision.
+#[test]
+fn preview_gate_sees_staged_policy_separately_from_working_copy() {
+    if !require_just("preview_gate_sees_staged_policy_separately_from_working_copy") {
+        return;
+    }
+    let fix = update_fixture(Some("2.0.0"));
+    let dir = &fix.consumer;
+    let policy = dir.join("policy.txt");
+    std::fs::write(&policy, "allow-committed\n").unwrap();
+    std::fs::write(
+        dir.join("Justfile"),
+        r#"import '.ckeletin/Justfile'
+check:
+    @git show HEAD:policy.txt | grep -qx allow-committed
+    @grep -qx draft policy.txt
+    @if git show :policy.txt | grep -qx deny; then echo staged-veto >&2; exit 1; fi
+    @git show :policy.txt | grep -qx allow-staged
+    @git show ':new rule.txt' | grep -qx added
+    @test -z "$(git ls-files retired.txt)"
+    @grep -qx draft retired.txt
+"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join("retired.txt"), "old\n").unwrap();
+    commit_all(dir, "Project checks staged policy");
+    git(dir, &["rm", "retired.txt"]);
+    std::fs::write(dir.join("retired.txt"), "draft\n").unwrap();
+    std::fs::write(dir.join("new rule.txt"), "added\n").unwrap();
+    git(dir, &["add", "new rule.txt"]);
+    for decision in ["deny", "allow-staged"] {
+        std::fs::write(&policy, format!("{decision}\n")).unwrap();
+        git(dir, &["add", "policy.txt"]);
+        std::fs::write(&policy, "draft\n").unwrap();
+        let staged = git(dir, &["ls-files", "--stage"]);
+        let out = run_just(dir, &["ckeletin-update-check-compatibility"]);
+        assert_eq!(out.status.success(), decision == "allow-staged", "{out:?}");
+        if decision == "deny" {
+            assert!(
+                String::from_utf8_lossy(&out.stdout).contains("staged-veto"),
+                "{out:?}"
+            );
+        }
+        assert_eq!(git(dir, &["ls-files", "--stage"]), staged);
+        assert_eq!(std::fs::read_to_string(&policy).unwrap(), "draft\n");
+    }
+}
+
 #[test]
 fn hardening_preview_keeps_index_and_working_files() {
     if !require_just("hardening_preview_keeps_index_and_working_files") {
@@ -1484,7 +1533,17 @@ fn hardening_preview_keeps_index_and_working_files() {
             ),
         )
         .unwrap();
-        let out = run_just(dir, &["ckeletin-update-check-compatibility"]);
+        // An inherited GIT_DIR must not redirect scratch Git writes back
+        // into the consumer, even when the gate refuses the candidate.
+        let index = git(dir, &["ls-files", "--stage"]);
+        let out = Command::new("just")
+            .arg("ckeletin-update-check-compatibility")
+            .current_dir(dir)
+            .envs(git_env())
+            .env("GIT_DIR", dir.join(".git"))
+            .output()
+            .unwrap();
+        assert_eq!(git(dir, &["ls-files", "--stage"]), index);
         assert_eq!(out.status.success(), success, "{out:?}");
         assert_eq!(std::fs::read_to_string(&lock).unwrap(), working);
         assert_eq!(git(dir, &["show", ":Cargo.lock"]), staged);
