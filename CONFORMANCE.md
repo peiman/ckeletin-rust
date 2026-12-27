@@ -2,7 +2,7 @@
 
 **Implementation:** ckeletin-rust
 **Spec version:** 0.20.0
-**Report date:** 2026-12-23
+**Report date:** 2026-12-27
 **Total:** 48 requirements mapped. Execution and human review are recorded separately.
 
 This report is reconciled with `conformance-mapping.toml` (the machine-readable
@@ -10,24 +10,17 @@ source of truth) and is validated by `just conform` (`.ckeletin/conform/`),
 which runs in CI. When prose and mapping disagree, the mapping wins and this
 file is corrected to match.
 
-`just conform` now enforces that this header's stated spec version and
-requirement count match the mapping — so the PR-#26 incident (mapping bumped
-to 0.8.0, prose left at 0.7.0) cannot recur silently.
+The gate checks the header and compares the audit table with the mapping.
+Every architecture title supplies a decision. For additional decisions, put
+the name in `audit_decisions` under the relevant requirement and add a row
+to the table. Use one line per row. The table owns the mechanisms, statuses
+and gaps. Keep scope in the mechanism or gap column.
 
-Per Principle 10, this is a conformance report from a second implementation —
-a retrospective, not an audit. Cross-implementation feedback with ckeletin-go
-continues to refine the spec.
-
-> **Changed since the 2026-06-04 report (spec v0.7.0/39 requirements):**
-> spec advanced to v0.8.0, adding **CKSPEC-AGENT-006** (machine-readable command
-> catalog — *met*). Conformance wave 2 also corrected several enforcement claims:
-> OUT-005 raised from `compile-time` to `linter` (clippy `print_stdout/print_stderr`
-> deny added to domain/infrastructure/.ckeletin/crate Cargo.toml); ARCH-006
-> corrected from `compile-time` to `honor-system` (entry-point minimality is a
-> code-review judgment, not compiler-enforced); ARCH-004 notes added clarifying intra-crate module
-> boundary limits. New gates added: dangling evidence anchor detection, bidirectional
-> ENF-005 completeness (extra mapping entries also fail), CONFORMANCE.md header
-> sync check, dependency allowlist invariant tests, and violation-test drift guard.
+**Full** means the named check covers the stated boundary. **Partial** means
+some part still needs review. **Honor-system** means people enforce the
+decision. For the latter two, explain the gap and why it remains. The gate
+can check for an explanation. Reviewers must judge whether it is accurate
+and whether a decision is missing from both records.
 
 ---
 
@@ -35,19 +28,19 @@ continues to refine the spec.
 
 | ID | Title | Status | Enforcement | Violation Test / Evidence |
 |----|-------|--------|-------------|----------------|
-| CKSPEC-ARCH-001 | Four-layer architecture | declared | compile-time | Workspace structure; `crates/domain/tests/violations/domain_imports_infrastructure.rs` |
+| CKSPEC-ARCH-001 | Four-layer architecture | declared | test | Workspace structure; `crates/domain/tests/violations/domain_imports_infrastructure.rs` |
 | CKSPEC-ARCH-002 | Directed dependencies | declared | compile-time | `domain_imports_infrastructure.rs`, `infra_imports_domain.rs`, `entry_boundary.rs` |
 | CKSPEC-ARCH-003 | CLI framework isolation | declared | compile-time | `domain_imports_clap.rs`, `infra_imports_clap.rs`, `entry_boundary.rs` |
 | CKSPEC-ARCH-004 | Business logic isolation | declared | compile-time | `domain_imports_figment.rs`, `domain_imports_tracing.rs` (see note) |
 | CKSPEC-ARCH-005 | Infrastructure independence | declared | compile-time | `infra_imports_domain.rs` |
-| CKSPEC-ARCH-006 | Entry point minimality | declared | honor-system | `crates/cli/src/main.rs` — bootstrap only (see note) |
+| CKSPEC-ARCH-006 | Entry point minimality | declared | test | `entry_boundary.rs` checks the bootstrap (see note) |
 | CKSPEC-ARCH-007 | Package location enforcement | declared | test | `crates/cli/tests/package_location.rs` |
 
 **Evidence:** `crates/domain/Cargo.toml` lists only `serde`. `crates/infrastructure/Cargo.toml` has no domain or cli dependency. Writing `use clap::Parser` in domain → compiler error E0432. Seven trybuild compile-fail tests (five domain + two infra) verify the boundaries on every `cargo test`. Dependency allowlist invariant tests in `.ckeletin/crate/tests/arch_allowlist.rs` make adding a forbidden dep a loud CI failure.
 
 **ARCH-004 note:** the compile-time claim applies to the cross-crate boundary — domain cannot import infrastructure/cli, enforced by Cargo. Intra-crate module isolation within the single `domain` crate is enforced at design level: Rust cannot cheaply compile-time-enforce intra-crate module boundaries. The multi-crate split is the documented upgrade path when domain grows. Routed to spec feedback (Wave 4) for requirement calibration.
 
-**ARCH-006 note.** `main.rs` supplies the binary name and package version, calls the command library and exits. The dependency test enforces the crate boundary. Keeping the entry point free of business logic still requires review.
+**ARCH-006 note.** `main.rs` supplies the binary name and package version, calls the command library and exits. The entry test checks the syntax of that bootstrap. Review the work done inside the command library separately.
 
 **ARCH-007** checks files on disk, including loose sources Cargo never builds.
 The framework checks direct declarations for public crates across targets.
@@ -69,8 +62,8 @@ failing status with the expected path. The restored workspace must pass.
 |----|-------|--------|----------|
 | CKSPEC-ENF-001 | Automated enforcement required | declared | lefthook pre-commit (fmt, clippy), cargo-deny, CI via `just check` |
 | CKSPEC-ENF-002 | Enforcement ladder | declared | compile-time (architecture), linter (OUT-005), CI (coverage, conform, init-smoke) |
-| CKSPEC-ENF-003 | Document enforcement gaps | declared | This report + the audit table below document all gaps |
-| CKSPEC-ENF-004 | Enforcement audit table | declared | See audit table below; reconciled with `conformance-mapping.toml` |
+| CKSPEC-ENF-003 | Document enforcement gaps | declared | Partial and manual decisions require a gap. Review the explanation. |
+| CKSPEC-ENF-004 | Enforcement audit table | declared | The gate compares decision names against `conformance-mapping.toml`. |
 | CKSPEC-ENF-005 | Conformance mapping completeness | declared | `just conform` is hermetic by default; checks both directions (spec IDs not in mapping, AND mapping IDs not in spec) |
 | CKSPEC-ENF-006 | Violation tests for enforcement claims | declared | 7 trybuild violation tests; `just conform` verifies each declared violation-test file exists and flags unproven above-honor claims |
 | CKSPEC-ENF-007 | Automatic feedback signals | declared | The report flags missing checks and violation tests and prompts review of weaker enforcement. |
@@ -166,25 +159,29 @@ failing status with the expected path. The restored workspace must pass.
 
 | Decision | Mechanism | Level | Status | Violation Test | Gap |
 |----------|-----------|-------|--------|----------------|-----|
-| Four-layer architecture | Cargo workspace boundaries | compile-time | Full | 7 trybuild tests | — |
-| Directed dependencies | Cargo manifests and metadata | compile-time and tests | Entry, commands, domain and infrastructure | trybuild and `entry_boundary.rs` | — |
-| CLI framework isolation | clap in commands and catalog adapter | compile-time and tests | Entry, domain and infrastructure | trybuild and `entry_boundary.rs` | — |
-| Business logic isolation | domain Cargo.toml excludes infra deps | compile-time | Full | 4 trybuild tests | intra-crate module isolation is design-level only |
-| Infrastructure independence | infra Cargo.toml excludes domain/cli | compile-time | Full | 2 trybuild tests | — |
+| Four-layer architecture | Cargo workspace boundaries | compiler and tests | Full | trybuild and `entry_boundary.rs` | — |
+| Directed dependencies | Cargo manifests and metadata for entry, commands, domain and infrastructure | compile-time and tests | Full | trybuild and `entry_boundary.rs` | — |
+| CLI framework isolation | Cargo restricts clap to commands and the catalog adapter | compile-time and tests | Full | trybuild and `entry_boundary.rs` | — |
+| Business logic isolation | domain Cargo.toml excludes infra deps | compile-time | Partial | trybuild import failures | Cargo separates crates. Module boundaries within the domain crate need design review. |
+| Infrastructure independence | infra Cargo.toml excludes domain/cli | compile-time | Full | trybuild import failures | — |
 | Dependency boundary allowlist | arch_allowlist.rs invariant tests | script | Full | tests assert exact dep sets | Adding a dep requires updating the allowlist |
 | Output isolation (domain/infra) | clippy print_stdout/print_stderr = deny | linter | Full | probe verified (println! in domain → clippy error) | cli crate is exempt (presentation layer) |
-| Package location | `package_location.rs` and `arch_allowlist.rs` | test | Workspace | Loose files and renamed private dependency | Other targets and features |
-| Entry-point minimality | bootstrap-only `main.rs` | honor-system | Honor-system | — | Code-review / coverage judgment, not compiler-enforced |
+| Package location enforcement | `package_location.rs` and `arch_allowlist.rs` | test | Partial | Loose files and renamed private dependency | The dependency walk uses the host and default features. Review other targets and features separately. |
+| Entry point minimality | `entry_boundary.rs` checks bootstrap syntax | test | Partial | `catches_work_inside_the_entry` | The syntax check cannot judge the work delegated to commands. |
+| Dependency injection over mocking | `mock_dependencies.rs` checks four exact package names | test | Partial | `checks_exact_package_names_only` | A package name cannot establish injection quality or whether an exception is justified. |
+| Three-stream output separation | Output and CLI tests inspect stdout, stderr and the audit log | test | Partial | `output.rs` and `cli.rs` | Review new output paths that the sampled commands do not exercise. |
+| Machine-readable output mode | CLI tests check JSON envelopes and exit codes | test | Partial | `cli.rs` | Review combinations and new commands outside the tested cases. |
 | Code formatting | cargo fmt + lefthook | pre-commit | Full | — | No violation test |
 | Lint standards | clippy -D warnings | pre-commit | Full | — | No violation test |
 | License + advisory scanning | cargo-deny | pre-commit + CI | Full | — | No violation test |
-| Coverage threshold | LLVM regions mapped to source statements and a separate line floor | `just check` and CI | Automated | — | [Scope and exclusions](README.md#coverage) |
+| Coverage threshold | Line and statement floors for [the covered sources](README.md#coverage) | `just check` and CI | Full | — | See the documented exclusions. |
 | Conformance completeness (fwd) | `just conform` fail-on-unmapped | CI (script) | Full | `find_unmapped_*` in conform | — |
 | Conformance completeness (rev) | `just conform` fail-on-extra | CI (script) | Full | `find_extra_*` in conform | — |
 | Dangling evidence anchors | `just conform` file/symbol check | CI (script) | Full | `dangling_anchor_*` in conform | — |
 | CONFORMANCE.md header sync | `just conform` version+count check | CI (script) | Full | `conformance_md_header_parse_*` in conform | — |
-| Conformance violation proof | `just conform` checks test files | CI (script) | Full | `lacks_proof_*` in conform | Checks references and written evidence only |
-| Anchored evidence | `just conform` checks declaration anchors | CI (script) | Full | `anchored_met_passes`, `unanchored_met_is_rejected` | — |
+| Enforcement inventory | `just conform` and `just conform-report` | script | Partial | `rejects_missing_or_substituted_decisions` | Matching names cannot establish that the mechanisms work or that every decision was recorded. |
+| Conformance violation proof | `just conform` checks test files | CI (script) | Partial | `lacks_proof_*` in conform | References alone cannot show whether a test catches the intended fault. |
+| Anchored evidence | `just conform` checks declaration anchors | CI (script) | Full | `anchored_declaration_passes`, `unanchored_declaration_is_rejected` | — |
 | Conformance gate on release | `release.yml` publish `needs: conform` | CI | Full | — | — |
 | Tag/version reconciliation | `release.yml` tag == CARGO_PKG_VERSION | CI | Full | — | — |
 | Spec freshness vs. latest | scheduled `spec-drift.yml` opens an issue | CI (scheduled) | Full | — | Detects drift; reconciling it is a human action |
@@ -192,7 +189,7 @@ failing status with the expected path. The restored workspace must pass.
 | Violation test drift guard | `violation_drift_guard.rs` byte-identity | script | Full | test asserts byte-identity | Adding a new violation file requires updating both copies |
 | Build identity in version | `build.rs` bakes commit/date; honest "unknown" | script | Full | `version_command_json_has_fields` | — |
 | Shadow logging | tracing events (data) + default-on audit | script | Full | output.rs + cli.rs audit tests | — |
-| TDD / atomic commits / changelog curation | AGENTS.md + CLAUDE.md | honor system | — | N/A | Cannot automate intent |
+| TDD / atomic commits / changelog curation | Maintainer review of changes and release text | honor system | Honor-system | N/A | A snapshot cannot show edit order, commit intent or human approval. |
 | Conventional commits | lefthook commit-msg | pre-commit | Full | — | No violation test |
 | Scaffold init flow | `init_smoke` test | CI (upstream-only) | Full | `init_smoke` | — |
 
