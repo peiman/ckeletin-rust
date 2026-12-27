@@ -4,6 +4,9 @@
 
 spec_version = "0.20.0"
 
+# Every ARCH title and each additional name in audit_decisions must have
+# exactly one row in the enforcement audit in CONFORMANCE.md.
+
 # ═══════════════════════════════════════════════════════════════
 # Architecture (CKSPEC-ARCH-001 through CKSPEC-ARCH-007)
 # ═══════════════════════════════════════════════════════════════
@@ -18,6 +21,7 @@ violation_tests = ["crates/cli/tests/entry_boundary.rs::rejects_direct_domain_de
 violation_evidence = "crates/cli/tests/entry_boundary.rs checks that the executable depends only on commands in production. The trybuild tests reject forbidden domain and infrastructure imports."
 
 [requirements.CKSPEC-ARCH-002]
+audit_decisions = ["Dependency boundary allowlist"]
 title = "Directed dependencies"
 status = "declared"
 enforcement_level = "compile-time"
@@ -77,6 +81,7 @@ violation_tests = ["crates/cli/tests/package_location.rs::workspace_gate_rejects
 # ═══════════════════════════════════════════════════════════════
 
 [requirements.CKSPEC-ENF-001]
+audit_decisions = ["Code formatting", "Lint standards", "License + advisory scanning", "Conventional commits"]
 title = "Automated enforcement required"
 status = "declared"
 enforcement_level = "ci"
@@ -89,7 +94,7 @@ violation_evidence = "lefthook.yml pre-commit hooks (fmt, clippy, conventional c
 title = "Enforcement ladder"
 status = "declared"
 enforcement_level = "honor-system"
-evidence = "6 compile-time, 5 pre-commit/CI, 3 honor-system. See enforcement audit table."
+evidence = "The audit lists each mechanism and level. Review whether stronger enforcement is feasible."
 checks = []
 violation_tests = []
 violation_evidence = "Analysis: the ladder (compile-time > linter > script > CI > honor) is realized across the repo and documented in CONFORMANCE.md's enforcement audit table (which mechanism enforces which rule). Whether the strongest feasible mechanism was chosen per rule is a design judgment, not a runtime check. Artifact: CONFORMANCE.md 'Enforcement Audit Table'."
@@ -97,22 +102,25 @@ violation_evidence = "Analysis: the ladder (compile-time > linter > script > CI 
 [requirements.CKSPEC-ENF-003]
 title = "Document enforcement gaps"
 status = "declared"
-enforcement_level = "honor-system"
-evidence = "CONFORMANCE.md enforcement audit table documents all gaps."
-checks = []
-violation_tests = []
-violation_evidence = "Analysis: CONFORMANCE.md's audit table + the documented ENF-007 feedback signals enumerate every honor-system/partial gap and why. Whether a gap was *omitted* cannot be machine-checked (you'd need to know the gap exists), so completeness is review-verified. Artifact: CONFORMANCE.md."
+enforcement_level = "script"
+evidence = "The gate requires gap text for partial and manual decisions. Review the explanation and its scope."
+checks = ["cargo test --locked -p ckeletin-conform --bin conform audit::tests::distinguishes_enforcement_from_scope_and_checks_gaps"]
+violation_tests = [".ckeletin/conform/src/audit.rs::distinguishes_enforcement_from_scope_and_checks_gaps"]
 
 [requirements.CKSPEC-ENF-004]
+audit_decisions = ["Enforcement inventory"]
 title = "Enforcement audit table"
 status = "declared"
-enforcement_level = "honor-system"
-evidence = "CONFORMANCE.md contains enforcement audit table."
-checks = []
-violation_tests = []
-violation_evidence = "Analysis: CONFORMANCE.md maintains the living audit table (decision -> mechanism -> level -> status -> gap), reconciled with conformance-mapping.toml. Table completeness is a review judgment no check can make. Artifact: CONFORMANCE.md 'Enforcement Audit Table' section."
+enforcement_level = "script"
+evidence = "The gate compares the audit with architecture titles and additional decisions in the mapping. Actual enforcement and omitted decisions need review."
+checks = ["cargo test --locked -p ckeletin-conform --bin conform audit::tests::rejects_missing_or_substituted_decisions", "cargo test --locked -p ckeletin-conform --test audit_gate"]
+violation_tests = [
+    ".ckeletin/conform/src/audit.rs::rejects_missing_or_substituted_decisions",
+    ".ckeletin/conform/tests/audit_gate.rs::rejects_an_incomplete_audit_before_replacing_the_report",
+]
 
 [requirements.CKSPEC-ENF-005]
+audit_decisions = ["Conformance completeness (fwd)", "Conformance completeness (rev)", "CONFORMANCE.md header sync"]
 title = "Conformance mapping completeness"
 status = "declared"
 enforcement_level = "script"
@@ -122,6 +130,7 @@ violation_tests = []
 violation_evidence = "Unit tests find_unmapped_flags_a_requirement_missing_from_the_mapping and find_extra_flags_a_mapping_entry_not_in_the_spec in .ckeletin/conform/src/main.rs prove both completeness directions; conform exits non-zero (CI conform job)."
 
 [requirements.CKSPEC-ENF-006]
+audit_decisions = ["Conformance violation proof", "Violation test drift guard"]
 title = "Violation tests for enforcement claims"
 status = "declared"
 enforcement_level = "script"
@@ -130,6 +139,7 @@ checks = ["cargo test --workspace"]
 violation_tests = [".ckeletin/conform/src/main.rs::lacks_proof_rejects_blank_tests_and_blank_analysis"]
 
 [requirements.CKSPEC-ENF-007]
+audit_decisions = ["Spec freshness vs. latest"]
 title = "Automatic feedback signals"
 status = "declared"
 enforcement_level = "script"
@@ -138,6 +148,7 @@ checks = ["cargo test -p ckeletin-conform feedback_tracks_mapping_gaps"]
 violation_tests = [".ckeletin/conform/src/main.rs"]
 
 [requirements.CKSPEC-ENF-008]
+audit_decisions = ["Dangling evidence anchors", "Anchored evidence"]
 title = "Anchored conformance evidence"
 status = "declared"
 enforcement_level = "script"
@@ -146,6 +157,7 @@ checks = ["cargo test -p ckeletin-conform"]
 violation_tests = [".ckeletin/conform/src/main.rs::dangling_anchor_rejects_comments_prefixes_and_directories"]
 
 [requirements.CKSPEC-ENF-009]
+audit_decisions = ["Conformance gate on release", "Tag/version reconciliation"]
 title = "Conformance gate on release"
 status = "declared"
 enforcement_level = "ci"
@@ -154,6 +166,7 @@ checks = ["cargo test -p ckeletin --test conform_guard"]
 violation_tests = [".ckeletin/crate/tests/conform_guard.rs"]
 
 [requirements.CKSPEC-ENF-010]
+audit_decisions = ["Published report determinism"]
 title = "Published machine-readable conformance report"
 status = "declared"
 enforcement_level = "script"
@@ -184,6 +197,7 @@ violation_tests = []
 violation_evidence = "Analysis: TDD is an intent no check can verify post-hoc (a test written after code is indistinguishable from one written before). Mandated in AGENTS.md + CLAUDE.md; git history shows tests committed atomically with implementation. Artifact: AGENTS.md 'Testing'/'Workflow' + git history."
 
 [requirements.CKSPEC-TEST-002]
+audit_decisions = ["Coverage threshold"]
 title = "Minimum coverage threshold"
 status = "declared"
 enforcement_level = "ci"
@@ -192,6 +206,7 @@ checks = ["cargo test --locked -p cli --example statement_coverage"]
 violation_tests = ["crates/cli/examples/statement_coverage.rs"]
 
 [requirements.CKSPEC-TEST-003]
+audit_decisions = ["Dependency injection over mocking"]
 title = "Dependency injection over mocking"
 status = "declared"
 enforcement_level = "test"
@@ -200,6 +215,7 @@ checks = ["cargo test --locked -p cli --test mock_dependencies"]
 violation_tests = ["crates/cli/tests/mock_dependencies.rs"]
 
 [requirements.CKSPEC-TEST-004]
+audit_decisions = ["TDD / atomic commits / changelog curation"]
 title = "Atomic test commits"
 status = "declared"
 enforcement_level = "honor-system"
@@ -222,6 +238,7 @@ violation_evidence = "crates/cli/tests/consumer_acceptance.rs::consumer_job_test
 # ═══════════════════════════════════════════════════════════════
 
 [requirements.CKSPEC-OUT-001]
+audit_decisions = ["Three-stream output separation"]
 title = "Three-stream output separation"
 status = "declared"
 enforcement_level = "script"
@@ -231,6 +248,7 @@ violation_tests = []
 violation_evidence = ".ckeletin/crate/src/output.rs unit tests assert stream routing (human→writer, json→envelope on stdout, error→stderr); a routing regression fails them in CI (`just check`)."
 
 [requirements.CKSPEC-OUT-002]
+audit_decisions = ["Machine-readable output mode"]
 title = "Machine-readable output mode"
 status = "declared"
 enforcement_level = "script"
@@ -249,6 +267,7 @@ violation_tests = []
 violation_evidence = ".ckeletin/crate/src/output.rs envelope_* unit tests assert the {status, command, data, error} total envelope shape (every key present; absent value is JSON null) AND the structured error object {code, message}. .ckeletin/crate/src/output.rs::command_id is the path without the program name; crates/commands/src/lib.rs::command_id covers the flat names. crates/cli/tests/cli.rs asserts the live error envelope carries error.message + null error.code and command ping, version, or catalog. A regression fails them in CI (`just check`)."
 
 [requirements.CKSPEC-OUT-004]
+audit_decisions = ["Shadow logging"]
 title = "Shadow logging"
 status = "declared"
 enforcement_level = "script"
@@ -258,6 +277,7 @@ violation_tests = []
 violation_evidence = "Shadow-log unit tests success_shadow_logs_the_rendered_data + message_shadow_logs_the_message_text in .ckeletin/crate/src/output.rs; default-on/opt-out integration tests audit_log_written_under_config_home_by_default + no_audit_flag_disables_the_log_file in crates/cli/tests/cli.rs; content test audit_log_content_contains_output_success_event_and_data in crates/cli/tests/cli.rs"
 
 [requirements.CKSPEC-OUT-005]
+audit_decisions = ["Output isolation (domain/infra)"]
 title = "Output isolation from business logic"
 status = "declared"
 enforcement_level = "linter"
@@ -267,6 +287,7 @@ violation_tests = []
 violation_evidence = "crates/domain/Cargo.toml, crates/infrastructure/Cargo.toml, and .ckeletin/crate/Cargo.toml each carry `[lints.clippy] print_stdout = 'deny' / print_stderr = 'deny'`. These lints run in `just ckeletin-clippy` (part of `just check`, gated by CI). A regression (adding a println! to domain) fails the lint and hence fails CI. Verified during this conformance wave: a temporary println! probe appended to domain code produced `error: use of println!` (clippy::print_stdout) and nonzero clippy exit; the probe was removed before committing."
 
 [requirements.CKSPEC-OUT-006]
+audit_decisions = ["Build identity in version"]
 title = "Build identity in version output"
 status = "declared"
 enforcement_level = "script"
@@ -330,6 +351,7 @@ checks = ["cargo test -p cli --test cli catalog"]
 violation_tests = ["crates/cli/tests/cli.rs::catalog_rejects_missing_nested_path", "crates/cli/tests/cli.rs::catalog_rejects_wrong_local_flag"]
 
 [requirements.CKSPEC-AGENT-007]
+audit_decisions = ["Scaffold init flow"]
 title = "Scaffold artifact ownership boundary"
 status = "declared"
 enforcement_level = "script"
