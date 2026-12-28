@@ -360,6 +360,18 @@ just ckeletin-update
 | `scripts/` — init and update | `crates/commands` — your commands |
 | `VERSION` — framework version | `ckeletin-project.toml` — defaults and allowlists |
 
+The compatibility command tries the selected revision in a disposable copy.
+Your check can read committed, staged and working versions of a project file
+separately. A staged deletion remains staged even if you have created another
+file at that path. The preview copies Git entries (paths, modes and object
+IDs). It does not reproduce local index flags such as intent-to-add, Git
+hooks or repository settings.
+
+It refreshes the lockfile and runs `cargo check --workspace` even if your own
+check builds only the CLI. It then writes the proposed `.ckeletin-imported`
+in that copy and runs `just check`. A successful preview does not exercise
+commit hooks or guarantee that the working tree is ready for replacement.
+
 An update replaces `.ckeletin/` only. It stops when that tree has uncommitted changes, or a committed difference from the recorded version. `just ckeletin-update discard_local=true` discards a committed difference and says so. It does not discard uncommitted work.
 
 An older updater can mistake a template credit in `Cargo.toml` for the

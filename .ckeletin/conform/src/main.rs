@@ -1,3 +1,4 @@
+mod audit;
 mod changelog;
 
 use serde::{Deserialize, Serialize};
@@ -35,6 +36,8 @@ struct Mapping {
 #[derive(Deserialize, Default)]
 #[cfg_attr(test, derive(Clone))]
 struct RequirementMapping {
+    #[serde(default)]
+    audit_decisions: Vec<String>,
     title: String,
     status: String,
     enforcement_level: String,
@@ -511,9 +514,7 @@ fn project_report(
 /// Parse the stated spec version and requirement count from CONFORMANCE.md's
 /// header line. Looks for "Spec v<version>" and "N requirements" patterns.
 /// Returns (spec_version, requirement_count) or an error string.
-fn parse_conformance_md_header(path: &str) -> Result<(String, usize), String> {
-    let content = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
-
+fn parse_conformance_md_header(content: &str) -> Result<(String, usize), String> {
     // Match the first line containing "Spec v" (e.g. "Ckeletin Spec v0.8.0")
     let spec_version = content
         .lines()
@@ -533,7 +534,7 @@ fn parse_conformance_md_header(path: &str) -> Result<(String, usize), String> {
                 None
             }
         })
-        .ok_or_else(|| format!("{path}: could not find 'Spec v<version>' in header"))?;
+        .ok_or_else(|| format!("{CONFORMANCE_MD}: could not find 'Spec v<version>' in header"))?;
 
     // Match "N requirements" (e.g. "40 requirements")
     let req_count = content
@@ -555,9 +556,34 @@ fn parse_conformance_md_header(path: &str) -> Result<(String, usize), String> {
             }
             None
         })
-        .ok_or_else(|| format!("{path}: could not find 'N requirements' in header"))?;
+        .ok_or_else(|| format!("{CONFORMANCE_MD}: could not find 'N requirements' in header"))?;
 
     Ok((spec_version, req_count))
+}
+
+fn check_document(
+    mapping: &Mapping,
+    expected_count: usize,
+    write_report: bool,
+) -> Result<(), String> {
+    let text = std::fs::read_to_string(CONFORMANCE_MD)
+        .map_err(|e| format!("cannot read {CONFORMANCE_MD}: {e}"))?;
+    // Allow a report refresh while the prose version and count are being updated.
+    if !write_report {
+        let (version, count) = parse_conformance_md_header(&text)
+            .map_err(|e| format!("{CONFORMANCE_MD} header parse failed: {e}"))?;
+        let mut errors = Vec::new();
+        if version != mapping.spec_version {
+            errors.push(format!("{CONFORMANCE_MD} states spec v{version} but mapping targets spec {}; update the prose header", mapping.spec_version));
+        }
+        if count != expected_count {
+            errors.push(format!("{CONFORMANCE_MD} states {count} requirements but spec has {expected_count}; update the prose header"));
+        }
+        if !errors.is_empty() {
+            return Err(errors.join("; "));
+        }
+    }
+    audit::check(&text, mapping).map_err(|e| format!("{CONFORMANCE_MD} enforcement audit: {e}"))
 }
 
 fn main() {
@@ -738,59 +764,16 @@ fn main() {
         std::process::exit(1);
     }
 
-    // ── CONFORMANCE.md header sync check ────────────────────────
-    // CONFORMANCE.md must declare the same spec version as the mapping, and its
-    // stated requirement count must match the spec's count. This prevents the
-    // prose from silently falling behind a spec bump (the incident that prompted
-    // this gate).
-    if !write_report {
-        match parse_conformance_md_header(CONFORMANCE_MD) {
-            Ok((md_version, md_count)) => {
-                let mut header_errors: Vec<String> = Vec::new();
-                if md_version != mapping.spec_version {
-                    header_errors.push(format!(
-                        "{CONFORMANCE_MD} states spec v{md_version} but mapping targets spec {}; update the prose header",
-                        mapping.spec_version
-                    ));
-                }
-                let expected_count = expected_ids.len();
-                if md_count != expected_count {
-                    header_errors.push(format!(
-                        "{CONFORMANCE_MD} states {md_count} requirements but spec has {expected_count}; update the prose header"
-                    ));
-                }
-                if !header_errors.is_empty() {
-                    let msg = header_errors.join("; ");
-                    if json_mode {
-                        println!(
-                            "{}",
-                            serde_json::to_string_pretty(
-                                &serde_json::json!({ "status": "error", "error": msg })
-                            )
-                            .unwrap()
-                        );
-                    } else {
-                        eprintln!("FAILED — {msg}");
-                    }
-                    std::process::exit(1);
-                }
-            }
-            Err(e) => {
-                let msg = format!("CONFORMANCE.md header parse failed: {e}");
-                if json_mode {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(
-                            &serde_json::json!({ "status": "error", "error": msg })
-                        )
-                        .unwrap()
-                    );
-                } else {
-                    eprintln!("FAILED — {msg}");
-                }
-                std::process::exit(1);
-            }
+    if let Err(message) = check_document(&mapping, expected_ids.len(), write_report) {
+        if json_mode {
+            println!(
+                "{}",
+                serde_json::json!({ "status": "error", "error": message })
+            );
+        } else {
+            eprintln!("FAILED — {message}");
         }
+        std::process::exit(1);
     }
 
     // ── ENF-010: Published report (write, or sync-check vs mapping) ──
@@ -1358,33 +1341,28 @@ mod tests {
 
     #[test]
     fn conformance_md_header_parse_extracts_version_and_count() {
-        // Write a temp file with a known header
-        let tmp = tempfile::NamedTempFile::new().unwrap();
-        let path = tmp.path().to_str().unwrap().to_string();
-        std::fs::write(&path, "# Ckeletin Spec v0.8.0 — Rust Conformance Report\n\n**Total:** 40 requirements — 40 met\n").unwrap();
-        let (ver, count) = parse_conformance_md_header(&path).unwrap();
-        assert_eq!(ver, "0.8.0");
-        assert_eq!(count, 40);
+        let text = "# Ckeletin Spec v0.8.0 — Rust Conformance Report\n\n**Total:** 40 requirements — 40 met\n";
+        assert_eq!(
+            parse_conformance_md_header(text).unwrap(),
+            ("0.8.0".into(), 40)
+        );
     }
 
     #[test]
     fn conformance_md_header_parse_rejects_missing_version() {
-        let tmp = tempfile::NamedTempFile::new().unwrap();
-        let path = tmp.path().to_str().unwrap().to_string();
-        std::fs::write(&path, "# Some report\n\n**Total:** 40 requirements\n").unwrap();
-        assert!(parse_conformance_md_header(&path).is_err());
+        assert!(
+            parse_conformance_md_header("# Some report\n\n**Total:** 40 requirements\n").is_err()
+        );
     }
 
     #[test]
     fn conformance_md_header_parse_rejects_missing_count() {
-        let tmp = tempfile::NamedTempFile::new().unwrap();
-        let path = tmp.path().to_str().unwrap().to_string();
-        std::fs::write(
-            &path,
-            "# Ckeletin Spec v0.8.0 — Rust Conformance\n\nNo count here.\n",
-        )
-        .unwrap();
-        assert!(parse_conformance_md_header(&path).is_err());
+        assert!(
+            parse_conformance_md_header(
+                "# Ckeletin Spec v0.8.0 — Rust Conformance\n\nNo count here.\n"
+            )
+            .is_err()
+        );
     }
 
     // ── ENF-010: deterministic published report ─────────────────

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Rust reference checks now reject missing or duplicate audit decisions, unclear enforcement statuses and missing gaps before publishing a conformance report.
+
 - The conformance report targets spec 0.20.0. CL-001 separates the root changelog check from the review of which history maintainers treat as authoritative.
 
 - The catalog omits the optional `exclusive_groups` and `value_count` fields. Callers cannot infer flag relationships or total positional counts from their absence.
@@ -24,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New projects define commands in `crates/commands`. The `cli` executable supplies the binary name and package version, then returns the command status. Build and run commands stay the same. Framework updates leave existing projects’ application crates in place.
 
 ### Fixed
+
+- A project check that reads staged files now sees the staged content during update preview. Previously it saw the last commit, which could hide a refusal or reject an acceptable update. An exported `GIT_DIR` could also redirect preview writes into your staging area. The preview now clears repository-specific Git variables before creating its copy.
+
+- The update preview now checks the entire workspace before running the project's check with the proposed revision. Previously a narrow check could pass even when installation would roll back a compile failure.
 
 - The universal guide check rejects a missing or blank `AGENTS.md` independently of provider links. Reviewers still assess the instructions.
 
