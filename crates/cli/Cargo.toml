@@ -20,7 +20,7 @@ predicates = { workspace = true }
 tempfile = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.11"
-syn = { version = "2", features = ["full", "extra-traits", "visit"] }
+syn = { version = "3", features = ["full", "extra-traits", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 serde = { workspace = true }
 toml = "1"
