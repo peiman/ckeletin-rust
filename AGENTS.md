@@ -169,9 +169,33 @@ can miss a broken command.
 
 **Command catalog (CKSPEC-AGENT-006).** Run `cargo run -p cli -- --output json catalog` to see the catalog derived from clap. A traversal or output change can omit a command. Run `cargo test -p cli --test cli catalog` after adding commands. The tests compare the returned paths with visible parser registrations, including nested commands. They also check visible long flags at each path, including requiredness and whether a value is consumed.
 
+## Application settings
+
+To change an existing framework default, use `[defaults]` in the project
+root's `ckeletin-project.toml` and rebuild. Unknown keys fail at startup.
+Keep new application settings in `crates/`. Updates replace `.ckeletin/`.
+
+For a command option, give the variant in `crates/commands/src/root.rs`
+a typed clap field. For example, a new greeting command can take a region.
+
+```rust
+/// Greet a region.
+Greet {
+    #[arg(long, default_value = "north")]
+    region: String,
+},
+```
+
+Follow the command steps below. In `crates/commands/src/lib.rs`, match
+`root::Commands::Greet { region }` in `run_inner` and pass the value to the handler.
+Match `root::Commands::Greet { .. }` in `subcommand_name`. Test `greet` and
+`greet --region west` in text and JSON modes. A clap default applies to the
+command line only. If the application needs a settings file, load it in
+application-owned code.
+
 ## Adding a New Command
 
-Follow these steps exactly. Every file listed below must be touched — skipping any step produces a compile error.
+Use the existing ping command as a starting point. Exhaustive matches catch missing dispatch arms. Run the integration tests to check output and catalog behavior.
 
 1. **Domain logic** (`crates/domain/src/mycommand.rs`):
    - Pure function, returns a typed result struct
@@ -181,7 +205,7 @@ Follow these steps exactly. Every file listed below must be touched — skipping
    - Declare the module in `crates/domain/src/lib.rs`: `pub mod mycommand;`
 
 2. **CLI handler** (`crates/commands/src/mycommand.rs`):
-   - Calls domain function, passes result to `Output::success()`
+   - Calls the domain function and passes the result to `Output::success_stdout()` as in `ping.rs`
    - Takes `&Output` as parameter for format selection
    - For a "no-data-to-report" success path (e.g. "no recorded
      history yet", "no pending actions"), call `Output::message()`
@@ -251,7 +275,7 @@ Follow these steps exactly. Every file listed below must be touched — skipping
 - **No-data success paths use `Output::message()`, not `Output::success()` with a `&format!("...")` string.** The `message` helper writes a human sentence in text mode and an envelope with `data: {"message": msg}` in JSON mode — a stable, structured shape instead of a raw string blob.
 - **Error envelopes must identify the failing subcommand.** Capture the command name from `&cli.command` *before* moving `cli` into `run_inner`, thread it into `Output::error`. Use an exhaustive `match` (not a default arm) so new subcommands are a compile error until they declare their own name — no silent fallback. See `crates/commands/src/lib.rs::subcommand_name`. The id is `output::command_id`: the full path without the program name, words joined by one space. This CLI is flat, so the id is the name alone (`ping`, `version`, `catalog`). Do not prefix the program name.
 - **Output mode precedence (SSOT):** explicit CLI flag (`--output text|json`) > config file / env (`json = true` or `CKELETIN_JSON=true`) > default (human). `--output text` overrides a `json=true` config in both directions. The command library resolves this in `crates/commands/src/lib.rs::resolve_output_mode`.
-- **Typed configuration.** Add fields to `Config` struct in `.ckeletin/crate/src/config.rs`. figment deserializes at startup — no runtime type assertions.
+- **Typed configuration.** See [Application settings](#application-settings) for command options and framework defaults.
 - **Invalid log level strings are startup errors.** `logging::init` validates `console_level` and `file_level` against the known set (`trace|debug|info|warn|error|off`) and returns `Err` rather than silently accepting a directive string that could empty the audit stream.
 - **Error handling:** `thiserror` for typed errors, `Box<dyn Error>` at application boundary.
 - **Conventional commits:** `feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `ci:`, `chore:`. Enforced by lefthook commit-msg hook.
