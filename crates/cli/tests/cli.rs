@@ -605,33 +605,31 @@ fn config_json_true_plus_output_text_is_human_via_config_path() {
 }
 
 #[test]
-fn env_ckeletin_json_activates_json_mode() {
-    // CKELETIN_JSON=true (the env-var path through resolve_output_mode) must
-    // produce a JSON success envelope on stdout.
-    //
-    // NOTE: This test exercises the real CKELETIN_JSON env-var code path in the
-    // upstream ckeletin-rust repo. After `just init` renames the env prefix (e.g.
-    // to MY_APP_), this env var is no longer recognized and the binary defaults to
-    // human mode — the assertions still hold because human mode also succeeds
-    // with exit 0 and stdout is non-JSON ("Pong!"), so the test keeps passing.
-    // The distinction is observable only in the upstream repo.
-    let out = Command::cargo_bin("ckeletin-rust")
-        .unwrap()
-        .env("CKELETIN_JSON", "true")
-        .args(["--no-audit", "ping"])
+fn advertised_json_setting_selects_json_unless_overridden() {
+    const SETTING: &str = "CKELETIN_JSON";
+    cmd()
+        .arg("--help")
         .assert()
         .success()
-        .get_output()
-        .stdout
-        .clone();
-    let stdout = String::from_utf8(out).unwrap();
-    // In the upstream repo: CKELETIN_JSON=true → JSON envelope on stdout.
-    // In a derived repo: env var is unknown → human mode → "Pong!" on stdout.
-    // Both are successes with non-empty stdout, so assert the union property.
-    assert!(
-        stdout.contains("Pong!") || stdout.contains("\"status\""),
-        "CKELETIN_JSON=true must produce either JSON or human output, got: {stdout}"
-    );
+        .stdout(predicate::str::contains(format!("{SETTING}=true")));
+
+    // Even a project that defaults to JSON must prove the setting takes effect.
+    let tmp = tempfile::tempdir().unwrap();
+    let config = write_config(tmp.path(), "json = false\n");
+    let out = cmd()
+        .env(SETTING, "true")
+        .args(["--config", config.to_str().unwrap(), "ping"])
+        .assert()
+        .success();
+    assert_eq!(parse_json_stdout(&out)["status"], "success");
+
+    cmd()
+        .env(SETTING, "true")
+        .args(["--output", "text", "ping"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Pong!"))
+        .stdout(predicate::str::contains("\"status\"").not());
 }
 
 #[test]

@@ -90,6 +90,8 @@ if [ "$command_src" = crates/commands/src ] && grep -q '"CKELETIN_"' "$command_s
     config_src="$command_src/lib.rs"
 fi
 sedi "s/\"CKELETIN_\"/\"${UPPER_NAME}_\"/" "$config_src"
+# Keep --help and the CLI test in sync with the prefix used at runtime.
+sedi "s/CKELETIN_JSON/${UPPER_NAME}_JSON/g" "$command_src/root.rs" "$config_src" crates/cli/tests/cli.rs
 
 # 4. Update ping message to use new name
 sedi "s/ckeletin-rust is alive/$NAME is alive/g" crates/domain/src/ping.rs

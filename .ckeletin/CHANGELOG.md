@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- New projects show their own JSON environment variable in `--help`. For example, `just init north-star` produces a CLI that advertises and reads `NORTH_STAR_JSON`. Existing projects keep their own command sources.
+
 - The Rust reference checks now reject missing or duplicate audit decisions, unclear enforcement statuses and missing gaps before publishing a conformance report.
 
 - A project check that reads staged files now sees the staged content during update preview. Previously it saw the last commit, which could hide a refusal or reject an acceptable update. An exported `GIT_DIR` could also redirect preview writes into your staging area. The preview now clears repository-specific Git variables before creating its copy.
