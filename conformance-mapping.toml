@@ -81,14 +81,14 @@ violation_tests = ["crates/cli/tests/package_location.rs::workspace_gate_rejects
 # ═══════════════════════════════════════════════════════════════
 
 [requirements.CKSPEC-ENF-001]
-audit_decisions = ["Code formatting", "Lint standards", "License + advisory scanning", "Conventional commits"]
+audit_decisions = ["Code formatting", "Lint standards", "License + advisory scanning", "Secret scanning", "Conventional commits"]
 title = "Automated enforcement required"
 status = "declared"
 enforcement_level = "ci"
-evidence = "lefthook pre-commit (fmt, clippy), cargo-deny, CI via just check"
+evidence = "Lefthook runs fmt and clippy at pre-commit and checks the subject at commit-msg. `just check` runs cargo-deny locally and in CI."
 checks = []
 violation_tests = []
-violation_evidence = "lefthook.yml pre-commit hooks (fmt, clippy, conventional commits) and .github/workflows/ci.yml gating `just check` are tooling that wraps the codebase from outside; a violating commit is rejected pre-commit or fails CI."
+violation_evidence = "With hooks installed, lefthook.yml rejects formatting and lint failures and subjects outside its pattern. The staged secret scan requires gitleaks. In .github/workflows/ci.yml, `just check` runs the full cargo-deny scan. The PR history check omits advisories. Secret scanning runs separately. The workflow does not check commit subjects."
 
 [requirements.CKSPEC-ENF-002]
 title = "Enforcement ladder"
@@ -112,8 +112,8 @@ audit_decisions = ["Enforcement inventory"]
 title = "Enforcement audit table"
 status = "declared"
 enforcement_level = "script"
-evidence = "The gate compares the audit with architecture titles and additional decisions in the mapping. Actual enforcement and omitted decisions need review."
-checks = ["cargo test --locked -p ckeletin-conform --bin conform audit::tests::rejects_missing_or_substituted_decisions", "cargo test --locked -p ckeletin-conform --test audit_gate"]
+evidence = "The gate compares the audit with architecture titles and additional decisions in the mapping. A test checks where cargo-deny and the commit message hook run. Effectiveness and omitted decisions need review."
+checks = ["cargo test --locked -p ckeletin-conform --bin conform audit::tests::rejects_missing_or_substituted_decisions", "cargo test --locked -p ckeletin-conform --test audit_gate", "cargo test --locked -p cli --test enforcement_audit"]
 violation_tests = [
     ".ckeletin/conform/src/audit.rs::rejects_missing_or_substituted_decisions",
     ".ckeletin/conform/tests/audit_gate.rs::rejects_an_incomplete_audit_before_replacing_the_report",

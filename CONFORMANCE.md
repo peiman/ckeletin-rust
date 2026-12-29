@@ -2,7 +2,7 @@
 
 **Implementation:** ckeletin-rust
 **Spec version:** 0.20.0
-**Report date:** 2026-12-27
+**Report date:** 2026-12-29
 **Total:** 48 requirements mapped. Execution and human review are recorded separately.
 
 This report is reconciled with `conformance-mapping.toml` (the machine-readable
@@ -60,10 +60,10 @@ failing status with the expected path. The restored workspace must pass.
 
 | ID | Title | Status | Evidence |
 |----|-------|--------|----------|
-| CKSPEC-ENF-001 | Automated enforcement required | declared | lefthook pre-commit (fmt, clippy), cargo-deny, CI via `just check` |
+| CKSPEC-ENF-001 | Automated enforcement required | declared | Lefthook runs fmt and clippy at `pre-commit` and checks the subject at `commit-msg`. `just check` runs cargo-deny locally and in CI. |
 | CKSPEC-ENF-002 | Enforcement ladder | declared | compile-time (architecture), linter (OUT-005), CI (coverage, conform, init-smoke) |
 | CKSPEC-ENF-003 | Document enforcement gaps | declared | Partial and manual decisions require a gap. Review the explanation. |
-| CKSPEC-ENF-004 | Enforcement audit table | declared | The gate compares decision names against `conformance-mapping.toml`. |
+| CKSPEC-ENF-004 | Enforcement audit table | declared | The gate compares decisions with `conformance-mapping.toml`. `enforcement_audit.rs` checks the cargo-deny and commit message rows. |
 | CKSPEC-ENF-005 | Conformance mapping completeness | declared | `just conform` is hermetic by default; checks both directions (spec IDs not in mapping, AND mapping IDs not in spec) |
 | CKSPEC-ENF-006 | Violation tests for enforcement claims | declared | 7 trybuild violation tests; `just conform` verifies each declared violation-test file exists and flags unproven above-honor claims |
 | CKSPEC-ENF-007 | Automatic feedback signals | declared | The report flags missing checks and violation tests and prompts review of weaker enforcement. |
@@ -173,7 +173,8 @@ failing status with the expected path. The restored workspace must pass.
 | Machine-readable output mode | CLI tests check JSON envelopes and exit codes | test | Partial | `cli.rs` | Review combinations and new commands outside the tested cases. |
 | Code formatting | cargo fmt + lefthook | pre-commit | Full | — | No violation test |
 | Lint standards | clippy -D warnings | pre-commit | Full | — | No violation test |
-| License + advisory scanning | cargo-deny | pre-commit + CI | Full | — | No violation test |
+| License + advisory scanning | cargo-deny | `just check` and CI | Full | — | PR history checks licenses, bans and sources. Advisories run on the tip. No violation test. |
+| Secret scanning | gitleaks | pre-commit and CI | Partial | `ci_temp.rs` checks the CI gate | The hook scans staged changes only when gitleaks is installed. CI scans history outside the scheduled run. |
 | Coverage threshold | Line and statement floors for [the covered sources](README.md#coverage) | `just check` and CI | Full | — | See the documented exclusions. |
 | Conformance completeness (fwd) | `just conform` fail-on-unmapped | CI (script) | Full | `find_unmapped_*` in conform | — |
 | Conformance completeness (rev) | `just conform` fail-on-extra | CI (script) | Full | `find_extra_*` in conform | — |
@@ -190,7 +191,7 @@ failing status with the expected path. The restored workspace must pass.
 | Build identity in version | `build.rs` bakes commit/date; honest "unknown" | script | Full | `version_command_json_has_fields` | — |
 | Shadow logging | tracing events (data) + default-on audit | script | Full | output.rs + cli.rs audit tests | — |
 | TDD / atomic commits / changelog curation | Maintainer review of changes and release text | honor system | Honor-system | N/A | A snapshot cannot show edit order, commit intent or human approval. |
-| Conventional commits | lefthook commit-msg | pre-commit | Full | — | No violation test |
+| Conventional commits | lefthook | commit-msg | Partial | — | The optional hook checks only the subject and rejects breaking changes marked with `!`. The CI workflow has no subject check. |
 | Scaffold init flow | `init_smoke` test | CI (upstream-only) | Full | `init_smoke` | — |
 
 ---
