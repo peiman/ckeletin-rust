@@ -613,7 +613,14 @@ fn advertised_json_setting_selects_json_unless_overridden() {
         .success()
         .stdout(predicate::str::contains(format!("{SETTING}=true")));
 
-    let out = cmd().env(SETTING, "true").arg("ping").assert().success();
+    // Even a project that defaults to JSON must prove the setting takes effect.
+    let tmp = tempfile::tempdir().unwrap();
+    let config = write_config(tmp.path(), "json = false\n");
+    let out = cmd()
+        .env(SETTING, "true")
+        .args(["--config", config.to_str().unwrap(), "ping"])
+        .assert()
+        .success();
     assert_eq!(parse_json_stdout(&out)["status"], "success");
 
     cmd()
