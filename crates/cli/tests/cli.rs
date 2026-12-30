@@ -719,11 +719,48 @@ fn catalog_json_is_a_success_envelope() {
 }
 
 // A leaf name alone cannot distinguish e.g. invoice validate from customer validate.
+fn check_flags(
+    node: &serde_json::Value,
+    field: &str,
+    flags: &[commands::VisibleFlag],
+    owner: &str,
+) -> Result<(), String> {
+    let list = node[field]
+        .as_array()
+        .ok_or_else(|| format!("{owner}: missing {field}"))?;
+    for flag in flags {
+        let label = format!("{owner} --{}", flag.long);
+        let mut matches = list
+            .iter()
+            .filter(|f| f["long"].as_str() == Some(&flag.long));
+        let item = matches
+            .next()
+            .ok_or_else(|| format!("{label}: missing flag"))?;
+        if matches.next().is_some() {
+            return Err(format!("{label}: duplicate flag"));
+        }
+        for (key, expected) in [
+            ("required", flag.required),
+            ("takes_value", flag.takes_value),
+        ] {
+            if item[key].as_bool() != Some(expected) {
+                return Err(format!("{label}: expected {key}={expected}"));
+            }
+        }
+    }
+    if list.len() != flags.len() {
+        return Err(format!("{owner}: unexpected {field}"));
+    }
+    Ok(())
+}
+
 fn check_catalog_paths(
     data: &serde_json::Value,
     paths: &[commands::VisibleCommand],
 ) -> Result<(), String> {
-    for commands::VisibleCommand { path, flags } in paths {
+    let mut exits = data["parser_exits"].as_array().cloned().unwrap_or_default();
+    for row in paths {
+        let path = &row.path;
         let mut node = data;
         for (index, name) in path.iter().enumerate() {
             let mut matches = node["commands"]
@@ -741,41 +778,49 @@ fn check_catalog_paths(
                 ));
             }
         }
-        let field = if path.is_empty() {
-            "global_flags"
-        } else {
-            "flags"
-        };
-        for flag in flags {
-            let label = format!(
-                "{} --{}",
-                if path.is_empty() {
-                    "global".to_owned()
-                } else {
-                    path.join(" ")
-                },
-                flag.long
-            );
-            let mut matches = node[field]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|item| item["long"].as_str() == Some(&flag.long));
-            let item = matches
-                .next()
-                .ok_or_else(|| format!("{label}: missing flag"))?;
-            if matches.next().is_some() {
-                return Err(format!("{label}: duplicate flag"));
+        let owner = path.join(" ");
+        if node["name"] != row.name || node["description"] != row.description {
+            return Err(format!("wrong name or description at {owner}"));
+        }
+        if path.is_empty() {
+            check_flags(node, "global_flags", &row.flags, "global")?;
+            if !row.root_flags.is_empty() || node.get("root_flags").is_some() {
+                check_flags(node, "root_flags", &row.root_flags, "root")?;
             }
-            for (key, expected) in [
-                ("required", flag.required),
-                ("takes_value", flag.takes_value),
-            ] {
-                if item[key].as_bool() != Some(expected) {
-                    return Err(format!("{label}: expected {key}={expected}"));
-                }
+        } else {
+            check_flags(node, "flags", &row.flags, &owner)?;
+        }
+        // Every expected child must match once above. Equal cardinality at
+        // every parent then excludes unknown subtrees, including duplicates.
+        let children = paths
+            .iter()
+            .filter(|c| c.path.len() == path.len() + 1 && c.path.starts_with(path))
+            .count();
+        if node["commands"].as_array().map(Vec::len) != Some(children) {
+            return Err(format!("unexpected children at {owner}"));
+        }
+        if !row.exits.is_empty() || !row.exit_commands.is_empty() {
+            let index = exits
+                .iter()
+                .position(|e| e["path"] == serde_json::json!(path))
+                .ok_or_else(|| format!("missing parser exits at {owner}"))?;
+            let exit = exits.swap_remove(index);
+            check_flags(&exit, "flags", &row.exits, &owner)?;
+            let commands = exit["commands"]
+                .as_array()
+                .ok_or("missing parser commands")?;
+            if commands.len() != row.exit_commands.len()
+                || row
+                    .exit_commands
+                    .iter()
+                    .any(|name| commands.iter().filter(|c| c["name"] == *name).count() != 1)
+            {
+                return Err(format!("unexpected parser commands at {owner}"));
             }
         }
+    }
+    if !exits.is_empty() {
+        return Err("unexpected parser exits".into());
     }
     Ok(())
 }
@@ -784,17 +829,19 @@ fn check_catalog_paths(
 fn catalog_rejects_missing_nested_path() {
     let paths = ["customer", "invoice"].map(|parent| commands::VisibleCommand {
         path: vec![parent.to_owned(), "validate".to_owned()],
-        flags: vec![],
+        name: "validate".into(),
+        ..Default::default()
     });
     let mut data = serde_json::json!({"commands": [
-        {"name": "customer", "commands": [{"name": "validate"}]},
+        {"name": "customer", "commands": [{"name": "validate", "description":"", "flags":[], "commands":[]}]},
         {"name": "invoice", "commands": []}
     ]});
     assert_eq!(
         check_catalog_paths(&data, &paths),
         Err("missing visible command invoice validate".to_owned())
     );
-    data["commands"][1]["commands"] = serde_json::json!([{"name": "validate"}]);
+    data["commands"][1]["commands"] =
+        serde_json::json!([{"name": "validate", "description":"", "flags":[], "commands":[]}]);
     check_catalog_paths(&data, &paths).unwrap();
 }
 
@@ -807,11 +854,13 @@ fn catalog_rejects_wrong_local_flag() {
             required: false,
             takes_value: true,
         }],
+        name: "validate".into(),
+        ..Default::default()
     }];
     let flag = serde_json::json!({"long": "label", "required": false, "takes_value": true});
     let mut data = serde_json::json!({"commands": [
         {"name": "customer", "commands": [{"name": "validate", "flags": [flag]}]},
-        {"name": "invoice", "commands": [{"name": "validate", "flags": []}]}
+        {"name": "invoice", "commands": [{"name": "validate", "description":"", "flags": [], "commands":[]}]}
     ]});
     for (flags, error) in [
         (serde_json::json!([]), "missing flag"),
@@ -928,4 +977,86 @@ fn readonly_stdout_fails_the_command() {
         .status()
         .unwrap();
     assert!(!result.success());
+}
+
+#[test]
+fn catalog_rejects_inventions() {
+    let output = cmd()
+        .args(["--output", "json", "catalog"])
+        .assert()
+        .success();
+    let data = &parse_json_stdout(&output)["data"];
+    let paths = commands::visible_commands();
+    check_catalog_paths(data, &paths).unwrap();
+    let mut extra = data.clone();
+    extra["commands"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "name":"phantom", "description":"Unregistered", "commands":[], "flags":[]
+        }));
+    assert!(
+        check_catalog_paths(&extra, &paths).is_err(),
+        "invented command"
+    );
+    for pointer in ["/global_flags", "/commands/0/flags"] {
+        let mut extra = data.clone();
+        extra
+            .pointer_mut(pointer)
+            .unwrap()
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"long":"phantom", "takes_value":false, "required":false}));
+        assert!(
+            check_catalog_paths(&extra, &paths).is_err(),
+            "invented flag at {pointer}"
+        );
+    }
+    let mut changed = data.clone();
+    changed["commands"][0]["description"] = serde_json::json!("fiction");
+    assert!(check_catalog_paths(&changed, &paths).is_err());
+    check_catalog_paths(data, &paths).unwrap();
+}
+
+#[test]
+fn catalog_distinguishes_parser_exits_from_dispatch() {
+    let output = cmd()
+        .args(["--output", "json", "catalog"])
+        .assert()
+        .success();
+    let data = &parse_json_stdout(&output)["data"];
+    let exits = data["parser_exits"]
+        .as_array()
+        .expect("discover parser exits");
+    let root = exits
+        .iter()
+        .find(|row| row["path"] == serde_json::json!([]))
+        .unwrap();
+    assert!(
+        root["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["name"] == "help")
+    );
+    for control in ["help", "version"] {
+        assert!(
+            root["flags"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["long"] == control)
+        );
+        assert!(
+            !data["global_flags"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["long"] == control)
+        );
+        cmd().arg(format!("--{control}")).assert().success();
+    }
+    cmd().args(["ping", "--version"]).assert().failure();
+    cmd().args(["ping", "--help"]).assert().success();
+    cmd().args(["help", "ping"]).assert().success();
 }

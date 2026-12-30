@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- JSON catalogs now distinguish root-only options and parser exits from inherited flags and dispatched commands. Strict decoders should allow `root_flags` and `parser_exits`. This change is in the application scaffold. Existing projects retain their own command and test code.
+
 - The Rust reference checks now reject missing or duplicate audit decisions, unclear enforcement statuses and missing gaps before publishing a conformance report.
 
 - The conformance report targets spec 0.20.0. CL-001 separates the root changelog check from the review of which history maintainers treat as authoritative.
