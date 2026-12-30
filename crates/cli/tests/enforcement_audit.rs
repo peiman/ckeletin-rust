@@ -17,6 +17,32 @@ fn audit_distinguishes_check_from_commit_hooks() {
         .trim_start()
         .lines()
         .take_while(|line| line.starts_with('|'));
+    // A name removed from both the table and mapping passes their comparison.
+    // Keep an independent sample tied to the checks in this checkout.
+    for (decision, check) in [
+        ("Layered configuration", ".ckeletin/crate/src/config.rs"),
+        ("Parser-derived catalog", "crates/cli/tests/cli.rs"),
+        (
+            "Framework ownership",
+            ".ckeletin/crate/tests/update_mechanism.rs",
+        ),
+        (
+            "Violation test drift guard",
+            ".ckeletin/crate/tests/violation_drift_guard.rs",
+        ),
+    ] {
+        let path = Path::new(check);
+        assert!(root.join(path).is_file(), "missing {check}");
+        let file = path.file_name().unwrap().to_str().unwrap();
+        let row = rows
+            .clone()
+            .find(|line| line.split('|').nth(1).map(str::trim) == Some(decision))
+            .unwrap_or_else(|| panic!("missing audit decision: {decision}"));
+        let cells: Vec<_> = row.split('|').map(str::trim).collect();
+        assert!(cells[2].contains(file), "{decision} should identify {file}");
+        assert_eq!(cells[4], "Partial", "review the known limits of {decision}");
+    }
+
     let claim = |decision, mechanism| {
         rows.clone().find_map(|line| {
             let mut cells = line.split('|').skip(1).map(str::trim);
