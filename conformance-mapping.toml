@@ -81,7 +81,7 @@ violation_tests = ["crates/cli/tests/package_location.rs::workspace_gate_rejects
 # ═══════════════════════════════════════════════════════════════
 
 [requirements.CKSPEC-ENF-001]
-audit_decisions = ["Code formatting", "Lint standards", "License + advisory scanning", "Secret scanning", "Conventional commits"]
+audit_decisions = ["Code formatting", "Lint standards", "License + advisory scanning", "Secret scanning", "Conventional commits", "Dependency risk reporting", "Shared quality gate"]
 title = "Automated enforcement required"
 status = "declared"
 enforcement_level = "ci"
@@ -130,7 +130,7 @@ violation_tests = []
 violation_evidence = "Unit tests find_unmapped_flags_a_requirement_missing_from_the_mapping and find_extra_flags_a_mapping_entry_not_in_the_spec in .ckeletin/conform/src/main.rs prove both completeness directions; conform exits non-zero (CI conform job)."
 
 [requirements.CKSPEC-ENF-006]
-audit_decisions = ["Conformance violation proof", "Violation test drift guard"]
+audit_decisions = ["Conformance violation proof", "Violation test drift guard", "Compiler snapshot stability"]
 title = "Violation tests for enforcement claims"
 status = "declared"
 enforcement_level = "script"
@@ -176,6 +176,7 @@ violation_tests = []
 violation_evidence = "Unit tests report_projection_is_deterministic / sync_check_detects_drift in .ckeletin/conform/src/main.rs prove the report is a stable projection and that drift fails the gate; conformance-report.json is the published artifact."
 
 [requirements.CKSPEC-ENF-011]
+audit_decisions = ["Nested checkout boundaries"]
 title = "Tooling robustness to nested checkouts"
 status = "declared"
 enforcement_level = "test"
@@ -188,6 +189,7 @@ violation_tests = [".ckeletin/crate/tests/scaffold_leftover_guard.rs", ".ckeleti
 # ═══════════════════════════════════════════════════════════════
 
 [requirements.CKSPEC-TEST-001]
+audit_decisions = ["Test isolation"]
 title = "Test-driven development"
 status = "declared"
 enforcement_level = "honor-system"
@@ -225,6 +227,7 @@ violation_tests = []
 violation_evidence = "Analysis: test+impl commit grouping is an intent no check can verify after the fact. Mandated in AGENTS.md + CLAUDE.md; git history shows atomic test+implementation commits. Artifact: AGENTS.md + git history."
 
 [requirements.CKSPEC-TEST-005]
+audit_decisions = ["Generated application checks"]
 title = "Exercise the candidate in a generated application"
 status = "declared"
 enforcement_level = "test"
@@ -258,6 +261,7 @@ violation_tests = []
 violation_evidence = "crates/cli/tests/cli.rs ping_json_mode_has_success_status, json_mode_bad_config_produces_json_error_on_stdout, help_exits_zero_as_plain_text, version_flag_exits_zero_as_plain_text, and usage_error_exits_two_as_plain_text assert the exit agreement and the clap exemption. .ckeletin/crate/src/output.rs::exit_code_of and crates/commands/src/lib.rs::failure_code assert a chosen code is the process code. A regression fails them in CI (`just check`)."
 
 [requirements.CKSPEC-OUT-003]
+audit_decisions = ["Typed output and errors"]
 title = "Standardized output envelope"
 status = "declared"
 enforcement_level = "script"
@@ -301,6 +305,7 @@ violation_evidence = "crates/cli/tests/cli.rs compares the flag, text and JSON v
 # ═══════════════════════════════════════════════════════════════
 
 [requirements.CKSPEC-AGENT-001]
+audit_decisions = ["Universal and provider guides"]
 title = "Universal agent guide"
 status = "declared"
 enforcement_level = "test"
@@ -343,15 +348,16 @@ violation_tests = []
 violation_evidence = "crates/cli/tests/cli.rs JSON-mode tests exercise the --output json agent interface end to end; a regression fails them in CI (`just check`)."
 
 [requirements.CKSPEC-AGENT-006]
+audit_decisions = ["Parser-derived catalog"]
 title = "Machine-readable command catalog"
 status = "declared"
 enforcement_level = "script"
-evidence = "The catalog uses the parser's clap tree through .ckeletin/catalog-clap. The CLI test checks that each visible command path occurs once in the emitted JSON, including nested commands. It compares visible long flags at their own paths, including requiredness and whether each takes a value. Aliases and combinations need separate evidence. The catalog omits optional exclusive_groups and value_count. Flag relationships and total positional counts remain unknown to callers."
+evidence = "The catalog uses the parser's clap tree through .ckeletin/catalog-clap. The CLI test checks that each visible command path occurs once in the emitted JSON, including nested commands. It rejects invented paths and flags, compares descriptions, requiredness and value consumption, and separates root options and parser exits from inherited flags. Aliases and combinations need separate evidence. The catalog omits optional exclusive_groups and value_count. Flag relationships and total positional counts remain unknown to callers."
 checks = ["cargo test -p cli --test cli catalog"]
-violation_tests = ["crates/cli/tests/cli.rs::catalog_rejects_missing_nested_path", "crates/cli/tests/cli.rs::catalog_rejects_wrong_local_flag"]
+violation_tests = ["crates/cli/tests/cli.rs::catalog_rejects_missing_nested_path", "crates/cli/tests/cli.rs::catalog_rejects_wrong_local_flag", "crates/cli/tests/cli.rs::catalog_rejects_inventions"]
 
 [requirements.CKSPEC-AGENT-007]
-audit_decisions = ["Scaffold init flow"]
+audit_decisions = ["Scaffold init flow", "Consumer identity"]
 title = "Scaffold artifact ownership boundary"
 status = "declared"
 enforcement_level = "script"
@@ -374,6 +380,7 @@ violation_tests = []
 violation_evidence = "Before running mapped commands, .ckeletin/conform/src/main.rs reads CHANGELOG.md and invokes .ckeletin/conform/src/changelog.rs. A missing root file or invalid history stops both just conform and just conform-report."
 
 [requirements.CKSPEC-CL-002]
+audit_decisions = ["Changelog structure"]
 title = "Keep a Changelog format"
 status = "declared"
 enforcement_level = "test"
@@ -427,6 +434,7 @@ violation_tests = [".ckeletin/conform/src/changelog.rs"]
 # ═══════════════════════════════════════════════════════════════
 
 [requirements.CKSPEC-UPD-001]
+audit_decisions = ["Update notices"]
 title = "Notice when a newer framework version exists"
 status = "declared"
 enforcement_level = "test"
@@ -436,6 +444,7 @@ violation_tests = []
 violation_evidence = ".ckeletin/crate/tests/framework_update_notice.rs is the violation suite: notice_ignores_a_commit_that_does_not_change_version and notice_silent_when_local_is_ahead must not print Update available. health_recipe_runs_the_notice fails if ckeletin-health stops calling the script."
 
 [requirements.CKSPEC-UPD-002]
+audit_decisions = ["Framework ownership"]
 title = "One command updates only the framework"
 status = "declared"
 enforcement_level = "test"
@@ -454,6 +463,7 @@ violation_tests = []
 violation_evidence = ".ckeletin/crate/tests/framework_update_notice.rs::json_check_reports_current_latest_and_availability parses current, latest, and update_available. .ckeletin/crate/tests/update_mechanism.rs::assert_stopped parses the stop object. .ckeletin/Justfile emits CKELETIN_UPDATE_RESULT."
 
 [requirements.CKSPEC-UPD-004]
+audit_decisions = ["Layered configuration"]
 title = "Project defaults survive a framework update"
 status = "declared"
 enforcement_level = "test"
@@ -463,6 +473,7 @@ violation_tests = []
 violation_evidence = ".ckeletin/crate/src/config.rs::project_default_log_level_applies_when_nothing_else_sets_it .ckeletin/crate/src/config.rs::config_file_overrides_project_default .ckeletin/crate/src/config.rs::env_overrides_project_default .ckeletin/crate/src/config.rs::unknown_project_default_key_fails_load .ckeletin/crate/src/config.rs::project_defaults_file_is_outside_framework_tree .ckeletin/crate/src/project_config.rs::load_ignores_framework_option_defaults_table"
 
 [requirements.CKSPEC-UPD-005]
+audit_decisions = ["Update recovery"]
 title = "Preserve consumer work and make updates recoverable"
 status = "declared"
 enforcement_level = "test"

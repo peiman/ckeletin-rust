@@ -63,7 +63,7 @@ failing status with the expected path. The restored workspace must pass.
 | CKSPEC-ENF-001 | Automated enforcement required | declared | Lefthook runs fmt and clippy at `pre-commit` and checks the subject at `commit-msg`. `just check` runs cargo-deny locally and in CI. |
 | CKSPEC-ENF-002 | Enforcement ladder | declared | compile-time (architecture), linter (OUT-005), CI (coverage, conform, init-smoke) |
 | CKSPEC-ENF-003 | Document enforcement gaps | declared | Partial and manual decisions require a gap. Review the explanation. |
-| CKSPEC-ENF-004 | Enforcement audit table | declared | The gate compares decisions with `conformance-mapping.toml`. `enforcement_audit.rs` checks the cargo-deny and commit message rows. |
+| CKSPEC-ENF-004 | Enforcement audit table | declared | The gate compares decisions with `conformance-mapping.toml`. `enforcement_audit.rs` checks hook and gate wiring and samples decisions independently of the mapping. |
 | CKSPEC-ENF-005 | Conformance mapping completeness | declared | `just conform` is hermetic by default; checks both directions (spec IDs not in mapping, AND mapping IDs not in spec) |
 | CKSPEC-ENF-006 | Violation tests for enforcement claims | declared | 7 trybuild violation tests; `just conform` verifies each declared violation-test file exists and flags unproven above-honor claims |
 | CKSPEC-ENF-007 | Automatic feedback signals | declared | The report flags missing checks and violation tests and prompts review of weaker enforcement. |
@@ -124,7 +124,7 @@ failing status with the expected path. The restored workspace must pass.
 | CKSPEC-AGENT-003 | Provider-specific guides follow provider guidance | declared | `CLAUDE.md` references `AGENTS.md` |
 | CKSPEC-AGENT-004 | Agent guide completeness | declared | Review the instructions against real build, test and troubleshooting tasks |
 | CKSPEC-AGENT-005 | CLI as the agent interface | declared | `--output json` machine-readable mode; no protocol layer required |
-| CKSPEC-AGENT-006 | Machine-readable command catalog | declared | The CLI test compares emitted JSON with visible clap paths recursively. Checks visible long flags, requiredness and value handling. Optional exclusive_groups and value_count omitted. |
+| CKSPEC-AGENT-006 | Machine-readable command catalog | declared | CLI tests compare dispatch paths and flags in both directions. Root options and parser exits are separate. Optional exclusive_groups and value_count omitted. |
 | CKSPEC-AGENT-007 | Scaffold artifact ownership boundary | declared | `init.sh` strips upstream-only evidence/prose at scaffold time, keeps `.ckeletin/` + `ckeletin-project.toml`, and keeps upstream-only-applicability artifacts inert (slug-guarded conform recipes, `github.repository`-gated spec-drift); asserted by `init_smoke` |
 
 ---
@@ -159,40 +159,55 @@ failing status with the expected path. The restored workspace must pass.
 
 | Decision | Mechanism | Level | Status | Violation Test | Gap |
 |----------|-----------|-------|--------|----------------|-----|
-| Four-layer architecture | Cargo workspace boundaries | compiler and tests | Full | trybuild and `entry_boundary.rs` | — |
-| Directed dependencies | Cargo manifests and metadata for entry, commands, domain and infrastructure | compile-time and tests | Full | trybuild and `entry_boundary.rs` | — |
-| CLI framework isolation | Cargo restricts clap to commands and the catalog adapter | compile-time and tests | Full | trybuild and `entry_boundary.rs` | — |
+| Four-layer architecture | Cargo workspace and `entry_boundary.rs` | compiler and tests | Partial | trybuild and entry dependency tests | Crate boundaries cannot establish which layer owns a calculation. |
+| Directed dependencies | Cargo manifests and `entry_boundary.rs` | compiler and tests | Partial | trybuild and entry dependency tests | Entry edges are checked directly. Review new paths through intermediate crates. |
+| CLI framework isolation | Cargo and the runtime parser denylist in `arch_allowlist.rs` | compiler and tests | Partial | trybuild checks direct clap imports | The runtime check recognizes four dependency keys. Aliases and target tables can escape it. |
 | Business logic isolation | domain Cargo.toml excludes infra deps | compile-time | Partial | trybuild import failures | Cargo separates crates. Module boundaries within the domain crate need design review. |
-| Infrastructure independence | infra Cargo.toml excludes domain/cli | compile-time | Full | trybuild import failures | — |
-| Dependency boundary allowlist | arch_allowlist.rs invariant tests | script | Full | tests assert exact dep sets | Adding a dep requires updating the allowlist |
-| Output isolation (domain/infra) | clippy print_stdout/print_stderr = deny | linter | Full | probe verified (println! in domain → clippy error) | cli crate is exempt (presentation layer) |
+| Infrastructure independence | Infrastructure manifest excludes domain and commands | compiler and tests | Partial | trybuild rejects domain and clap imports | Review indirect dependencies and changes to the re-export shim. |
+| Dependency boundary allowlist | `arch_allowlist.rs` compares normal dependency keys with project lists and public exceptions | test | Partial | Extra and missing keys | Keys alone miss renamed packages and target tables. Review the reasons for exceptions. |
+| Output isolation (domain/infra) | Clippy denies print_stdout and print_stderr in domain, infrastructure and runtime | linter | Partial | Print macros trigger the lints | Direct writer calls bypass these lints. Commands and entry lack them. |
 | Package location enforcement | `package_location.rs` and `arch_allowlist.rs` | test | Partial | Loose files and renamed private dependency | The dependency walk uses the host and default features. Review other targets and features separately. |
+| Nested checkout boundaries | `package_location.rs` and `scaffold_leftover_guard.rs` | test | Partial | Foreign tree beside owned sources | Marker fixtures cover selected layouts and scanners. |
 | Entry point minimality | `entry_boundary.rs` checks bootstrap syntax | test | Partial | `catches_work_inside_the_entry` | The syntax check cannot judge the work delegated to commands. |
 | Dependency injection over mocking | `mock_dependencies.rs` checks four exact package names | test | Partial | `checks_exact_package_names_only` | A package name cannot establish injection quality or whether an exception is justified. |
 | Three-stream output separation | Output and CLI tests inspect stdout, stderr and the audit log | test | Partial | `output.rs` and `cli.rs` | Review new output paths that the sampled commands do not exercise. |
-| Machine-readable output mode | CLI tests check JSON envelopes and exit codes | test | Partial | `cli.rs` | Review combinations and new commands outside the tested cases. |
-| Code formatting | cargo fmt + lefthook | pre-commit | Full | — | No violation test |
-| Lint standards | clippy -D warnings | pre-commit | Full | — | No violation test |
+| Machine-readable output mode | CLI tests check JSON envelopes, command names and exit codes after parsing | test | Partial | `cli.rs` | Help, version flags and usage errors exit before dispatch. Review new commands and flag combinations. |
+| Typed output and errors | `Output::success` requires Serialize and Display. Output tests cover the total envelope and message helper | compiler and tests | Partial | `json_message_wraps_text_in_structured_data_field` | A bare string still type-checks. The optional prose style changes the envelope. |
+| Layered configuration | `config.rs` tests project defaults, file and environment precedence. CLI tests check overrides | test | Partial | `unknown_project_default_key_fails_load` | Review new application settings and precedence combinations outside the sampled options. |
+| Parser-derived catalog | `cli.rs` compares dispatch paths and long flags in both directions and separates root options and parser exits | test | Partial | `catalog_rejects_inventions` | Review aliases, short forms, positional arguments and option combinations separately. |
+| Code formatting | cargo fmt | optional hook, `just check` and CI | Full | — | No violation test |
+| Lint standards | clippy -D warnings | optional hook, `just check` and CI | Full | — | No violation test |
 | License + advisory scanning | cargo-deny | `just check` and CI | Full | — | PR history checks licenses, bans and sources. Advisories run on the tip. No violation test. |
 | Secret scanning | gitleaks | pre-commit and CI | Partial | `ci_temp.rs` checks the CI gate | The hook scans staged changes only when gitleaks is installed. CI scans history outside the scheduled run. |
-| Coverage threshold | Line and statement floors for [the covered sources](README.md#coverage) | `just check` and CI | Full | — | See the documented exclusions. |
+| Dependency risk reporting | CycloneDX and Grype fail on High or above outside scheduled runs | CI | Partial | — | The scan uses the selected binary package. Scheduled and manual cargo-geiger reports are advisory. |
+| Coverage threshold | 85% each for lines and statements in [covered sources](README.md#coverage) | `just check` and CI | Full | `exact_statement_floor` | See the documented exclusions. |
+| Generated application checks | Pinned native and consumer jobs test the PR head | CI | Partial | `consumer_acceptance.rs` checks job wiring | Examples cover selected platforms and customizations. Wiring alone cannot establish behavior. |
+| Test isolation | Cargo runner gives test processes private home, temp and Git settings | script and tests | Partial | `test_runner.rs` | Tests in the same process still share state. |
+| Shared quality gate | `just check` runs workspace tests, quality checks, coverage and health locally and in CI | script and CI | Partial | `ci_temp.rs` checks the historical subset | PR history runs a subset. Running the full gate locally before every commit is voluntary. |
 | Conformance completeness (fwd) | `just conform` fail-on-unmapped | CI (script) | Full | `find_unmapped_*` in conform | — |
 | Conformance completeness (rev) | `just conform` fail-on-extra | CI (script) | Full | `find_extra_*` in conform | — |
-| Dangling evidence anchors | `just conform` file/symbol check | CI (script) | Full | `dangling_anchor_*` in conform | — |
-| CONFORMANCE.md header sync | `just conform` version+count check | CI (script) | Full | `conformance_md_header_parse_*` in conform | — |
+| Dangling evidence anchors | `just conform` checks violation test paths and recognizes selected file and function references in prose | script | Partial | `dangling_anchor_*` | Prose paths need a slash and a recognized suffix. Shell and Python paths are missed. |
+| CONFORMANCE.md header sync | `just conform` compares the first version and requirement count matches | script | Partial | `conformance_md_header_parse_*` | Matches can occur outside the header. Report generation skips this comparison. |
 | Enforcement inventory | `just conform` and `just conform-report` | script | Partial | `rejects_missing_or_substituted_decisions` | Matching names cannot establish that the mechanisms work or that every decision was recorded. |
-| Conformance violation proof | `just conform` checks test files | CI (script) | Partial | `lacks_proof_*` in conform | References alone cannot show whether a test catches the intended fault. |
-| Anchored evidence | `just conform` checks declaration anchors | CI (script) | Full | `anchored_declaration_passes`, `unanchored_declaration_is_rejected` | — |
-| Conformance gate on release | `release.yml` publish `needs: conform` | CI | Full | — | — |
-| Tag/version reconciliation | `release.yml` tag == CARGO_PKG_VERSION | CI | Full | — | — |
-| Spec freshness vs. latest | scheduled `spec-drift.yml` opens an issue | CI (scheduled) | Full | — | Detects drift; reconciling it is a human action |
+| Conformance violation proof | `just conform` requires a violation test or evidence above honor system | script | Partial | `lacks_proof_*` | References alone cannot show whether a test catches the intended fault. |
+| Anchored evidence | `just conform` requires a check, violation test or evidence for declarations | script | Partial | `unanchored_declaration_is_rejected` | A nonblank command or explanation can be irrelevant. |
+| Conformance gate on release | `release.yml` requires current spec bytes and `just conform` before reference publication | CI | Full | — | Derived releases announce that reference checks do not apply. |
+| Tag/version reconciliation | `release.yml` compares the tag with the first binary package version and checksums the first binary. `version_sync.rs` compares the runtime crate with .ckeletin/VERSION | CI and tests | Partial | `crate_version_matches_version_file` | Multiple binaries make the selected application depend on metadata order. |
+| Spec freshness vs. latest | `spec-drift.yml` opens an issue on version drift | scheduled CI | Partial | — | Same-version content changes need the release comparison. Reconciliation is manual. |
 | Published report determinism | `just conform` report sync-check | CI (script) | Full | `report_projection_is_deterministic`, `sync_check_detects_drift` | — |
-| Violation test drift guard | `violation_drift_guard.rs` byte-identity | script | Full | test asserts byte-identity | Adding a new violation file requires updating both copies |
-| Build identity in version | `build.rs` bakes commit/date; honest "unknown" | script | Full | `version_command_json_has_fields` | — |
-| Shadow logging | tracing events (data) + default-on audit | script | Full | output.rs + cli.rs audit tests | — |
+| Violation test drift guard | `violation_drift_guard.rs` compares the first matching copy per template | test | Partial | Byte comparison and separate public CLI library check | Unpaired files and additional copies can escape comparison. Consumers can opt out of byte checks. |
+| Compiler snapshot stability | `rust-toolchain.toml` pins rustc for trybuild diagnostics | toolchain and tests | Partial | Compile-fail snapshots | Review snapshot changes and keep CI pins aligned when upgrading Rust. |
+| Build identity in version | `build.rs` samples Git and warns on fallback to unknown | build script and tests | Partial | `version_json_commit_is_real_sha_not_unknown` | SHA shape cannot establish repository identity. The test skips archives. |
+| Shadow logging | Output events and default-on audit with an opt-in best-effort mode | test | Partial | `cli.rs` and `logging_permissions.rs` | The nonblocking queue can drop events. New files after rotation inherit the process umask. |
 | TDD / atomic commits / changelog curation | Maintainer review of changes and release text | honor system | Honor-system | N/A | A snapshot cannot show edit order, commit intent or human approval. |
 | Conventional commits | lefthook | commit-msg | Partial | — | The optional hook checks only the subject and rejects breaking changes marked with `!`. The CI workflow has no subject check. |
-| Scaffold init flow | `init_smoke` test | CI (upstream-only) | Full | `init_smoke` | — |
+| Changelog structure | `just conform` checks release sections, versions, dates and links | script | Partial | `checks_every_release` | Syntax cannot establish whether the recorded history is accurate. |
+| Universal and provider guides | `universal_guide.rs`, `provider_instructions.rs` and `provider_guides.rs` | test | Partial | `rejects_directives_beside_references` | Pattern checks cannot judge completeness or recognize every provider instruction. |
+| Consumer identity | `scaffold_leftover_guard.rs` scans the consumer's functional files for the scaffold name | test | Partial | `consumer_leftover_in_workflow_fails_with_location` | Only selected files are checked. The guard skips upstream, comments and repository conditions. Review release paths after renaming. |
+| Scaffold init flow | `init_smoke` initializes, tags and tests a stock project | upstream CI | Partial | `init_produces_committed_compilable_project` | A fresh example cannot establish that customized projects survive upgrades. |
+| Update notices | `framework_update_notice.rs` checks version comparisons, JSON and opt-outs | test | Partial | Older and offline upstream fixtures | Offline checks can stay silent. Fixtures cannot bound real network delays. |
+| Framework ownership | `update_mechanism.rs` checks replacement of .ckeletin and preservation of project work. `framework_purity.rs` checks known literals. `framework-local-diff.sh` exempts the upstream from self-update | test | Partial | Local edit and staged file fixtures, `update_guard.rs` | Identity depends on workspace repository metadata. Updates also maintain Cargo.lock and the import record. Review project-specific migrations and new identity literals. |
+| Update recovery | `update_mechanism.rs` checks disposable previews, local differences, status and compile rollback | test | Partial | `update_compile_fail_rolls_back_cleanly` | Project gate failures keep the candidate for repair. Installed updater versions and custom gates differ. |
 
 ---
 

@@ -12,57 +12,10 @@ use infrastructure::{
     output::{self, Output, OutputMode},
 };
 
-/// Independent parser observations for the CLI tests. Keep clap types here.
 #[cfg(feature = "test-support")]
-pub struct VisibleFlag {
-    pub long: String,
-    pub required: bool,
-    pub takes_value: bool,
-}
-
+mod inspection;
 #[cfg(feature = "test-support")]
-pub struct VisibleCommand {
-    pub path: Vec<String>,
-    pub flags: Vec<VisibleFlag>,
-}
-
-#[cfg(feature = "test-support")]
-pub fn visible_commands() -> Vec<VisibleCommand> {
-    use clap::{ArgAction, CommandFactory};
-
-    fn walk(cmd: &clap::Command, path: Vec<String>, commands: &mut Vec<VisibleCommand>) {
-        let flags = cmd
-            .get_arguments()
-            .filter(|arg| !arg.is_hide_set() && arg.is_global_set() == path.is_empty())
-            .filter(|arg| {
-                !matches!(
-                    arg.get_action(),
-                    ArgAction::Help
-                        | ArgAction::HelpShort
-                        | ArgAction::HelpLong
-                        | ArgAction::Version
-                )
-            })
-            .filter_map(|arg| {
-                Some(VisibleFlag {
-                    long: arg.get_long()?.to_owned(),
-                    required: arg.is_required_set(),
-                    takes_value: arg.get_action().takes_values(),
-                })
-            })
-            .collect();
-        for child in cmd.get_subcommands().filter(|child| !child.is_hide_set()) {
-            let mut child_path = path.clone();
-            child_path.push(child.get_name().to_owned());
-            walk(child, child_path, commands);
-        }
-        commands.push(VisibleCommand { path, flags });
-    }
-
-    let mut commands = Vec::new();
-    walk(&root::Cli::command(), Vec::new(), &mut commands);
-    commands
-}
+pub use inspection::{VisibleCommand, VisibleFlag, visible_commands};
 
 /// JSON shape comes from `[output] envelope` in ckeletin-project.toml.
 /// A missing table keeps the total envelope.
@@ -224,11 +177,14 @@ fn resolve_output_mode(explicit: &Option<root::OutputFormat>, config_json: bool)
 /// output. Keeps `BuildInfo::version_line()` the single formatter (SSOT) while
 /// `--version` surfaces the baked commit/date/dirty. clap's `get_matches()` and
 /// `Error::exit` handle `--version` / `--help` / parse errors by exiting.
+fn parser(version: String) -> clap::Command {
+    use clap::CommandFactory;
+    root::Cli::command().version(version)
+}
+
 fn parse_args(build: &BuildInfo) -> root::Cli {
-    use clap::{CommandFactory, FromArgMatches};
-    let matches = root::Cli::command()
-        .version(build.version_line())
-        .get_matches();
+    use clap::FromArgMatches;
+    let matches = parser(build.version_line()).get_matches();
     match root::Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,
         Err(e) => e.exit(),
