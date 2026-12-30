@@ -357,7 +357,7 @@ checks = ["cargo test -p cli --test cli catalog"]
 violation_tests = ["crates/cli/tests/cli.rs::catalog_rejects_missing_nested_path", "crates/cli/tests/cli.rs::catalog_rejects_wrong_local_flag", "crates/cli/tests/cli.rs::catalog_rejects_inventions"]
 
 [requirements.CKSPEC-AGENT-007]
-audit_decisions = ["Scaffold init flow"]
+audit_decisions = ["Scaffold init flow", "Consumer identity"]
 title = "Scaffold artifact ownership boundary"
 status = "declared"
 enforcement_level = "script"

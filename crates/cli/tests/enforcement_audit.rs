@@ -20,6 +20,10 @@ fn audit_distinguishes_check_from_commit_hooks() {
     // A name removed from both the table and mapping passes their comparison.
     // Keep an independent sample tied to the checks in this checkout.
     for (decision, check) in [
+        (
+            "Consumer identity",
+            ".ckeletin/crate/tests/scaffold_leftover_guard.rs",
+        ),
         ("Layered configuration", ".ckeletin/crate/src/config.rs"),
         ("Parser-derived catalog", "crates/cli/tests/cli.rs"),
         (
