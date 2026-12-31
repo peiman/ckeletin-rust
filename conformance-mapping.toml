@@ -64,7 +64,7 @@ violation_tests = ["crates/infrastructure/tests/violations/infra_imports_domain.
 title = "Entry point minimality"
 status = "declared"
 enforcement_level = "test"
-evidence = "The entry test compares the syntax of crates/cli/src/main.rs with the command call, binary identity arguments and exit forwarding. The command implementation still needs review."
+evidence = "The entry test reads the binary source selected by Cargo and checks the command call, binary identity arguments and exit forwarding. The command implementation still needs review."
 checks = ["cargo test --locked -p cli --test entry_boundary"]
 violation_tests = ["crates/cli/tests/entry_boundary.rs"]
 
