@@ -68,6 +68,13 @@ fn present(value: &str) -> bool {
     !matches!(value, "" | "—" | "-" | "N/A" | "TODO")
 }
 
+// Cells are already trimmed. Check only standalone markers in evidence fields.
+// Whether prose identifies the right tool, responsibility and reason needs review.
+fn has_evidence(value: &str) -> bool {
+    let upper = value.to_ascii_uppercase();
+    present(&upper) && !matches!(upper.as_str(), "–" | "TBD")
+}
+
 fn validate<'a>(text: &str, decisions: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
     let mut expected = BTreeSet::new();
     for name in decisions {
@@ -94,7 +101,7 @@ fn validate<'a>(text: &str, decisions: impl IntoIterator<Item = &'a str>) -> Res
         if !expected.remove(name) {
             return Err(format!("unregistered audit decision: {name}"));
         }
-        if !present(mechanism) {
+        if !has_evidence(mechanism) {
             return Err(format!("{name}: missing mechanism"));
         }
         if !present(level) {
@@ -108,7 +115,7 @@ fn validate<'a>(text: &str, decisions: impl IntoIterator<Item = &'a str>) -> Res
         }
         match status {
             "Full" => (),
-            "Partial" | "Honor-system" if present(gap) => (),
+            "Partial" | "Honor-system" if has_evidence(gap) => (),
             "Partial" | "Honor-system" => return Err(format!("{name}: missing gap")),
             _ => return Err(format!("{name}: unknown enforcement status {status:?}")),
         }
@@ -171,6 +178,22 @@ mod tests {
             let error = check(&TABLE.replace(from, to)).unwrap_err();
             assert!(error.contains(reason), "{reason}: {error}");
         }
+        for marker in [" TBD ", "tBd", "tOdO", "n/a", "—", "-", "–", " "] {
+            for (field, reason) in [
+                ("Cargo", "Layers: missing mechanism"),
+                ("Metadata", "Scope: missing mechanism"),
+                ("Feature selection", "Scope: missing gap"),
+                ("Intent requires review", "Review: missing gap"),
+            ] {
+                assert_eq!(
+                    check(&TABLE.replace(field, marker)),
+                    Err(reason.to_owned()),
+                    "{field}: {marker:?}"
+                );
+            }
+        }
+        // Explanations still require review. A word inside a sentence is not a placeholder.
+        check(&TABLE.replace("Feature selection", "Review TODO comments")).unwrap();
         check(&TABLE.replace('\n', "\r\n")).unwrap();
         check(&TABLE.replace(" | ", "|")).unwrap();
         check(TABLE).unwrap();
