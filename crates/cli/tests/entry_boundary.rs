@@ -2,8 +2,7 @@
 use serde_json::Value;
 use std::process::Command;
 
-#[test]
-fn entry_depends_on_commands_and_nothing_depends_on_entry() {
+fn metadata() -> Value {
     let output = Command::new(env!("CARGO"))
         .args(["metadata", "--locked", "--no-deps", "--format-version=1"])
         .output()
@@ -13,7 +12,12 @@ fn entry_depends_on_commands_and_nothing_depends_on_entry() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let graph: Value = serde_json::from_slice(&output.stdout).unwrap();
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn entry_depends_on_commands_and_nothing_depends_on_entry() {
+    let graph = metadata();
     let packages = graph["packages"].as_array().unwrap();
     let entry = env!("CARGO_PKG_NAME");
     let package = |name: &str| packages.iter().find(|p| p["name"] == name).unwrap();
@@ -63,12 +67,49 @@ fn rejects_direct_domain_dependency() {
     assert!(!only_commands(&deps));
 }
 
+fn binary_source(targets: &[Value]) -> String {
+    let mut bins = targets.iter().filter(|target| target["kind"][0] == "bin");
+    let bin = bins.next().expect("ARCH-006: missing binary target");
+    assert!(bins.next().is_none(), "ARCH-006: expected a single binary");
+    let path = bin["src_path"]
+        .as_str()
+        .expect("missing binary source path");
+    std::fs::read_to_string(path).unwrap_or_else(|error| panic!("cannot read {path}: {error}"))
+}
+
 #[test]
 fn entry_only_bootstraps() {
+    let graph = metadata();
+    let entry = graph["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|package| package["name"] == env!("CARGO_PKG_NAME"))
+        .unwrap();
+    let source = binary_source(entry["targets"].as_array().unwrap());
     assert!(
-        bootstrap_only(include_str!("../src/main.rs")),
-        "ARCH-006: main.rs should only pass application identity to commands and forward the status"
+        bootstrap_only(&source),
+        "ARCH-006: the binary should only pass application identity to commands and forward the status"
     );
+}
+
+#[test]
+fn checks_the_declared_binary_even_when_main_rs_remains() {
+    let dir = tempfile::tempdir().unwrap();
+    let default = dir.path().join("main.rs");
+    let actual = dir.path().join("application.rs");
+    let bootstrap = r#"fn main() {
+        std::process::exit(commands::run(env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"),));
+    }"#;
+    std::fs::write(&default, bootstrap).unwrap();
+    std::fs::write(&actual, "fn main() { let _tax = 20 * 25 / 100; }").unwrap();
+    let targets = [
+        serde_json::json!({"kind":["test"], "src_path":default}),
+        serde_json::json!({"kind":["bin"], "src_path":actual}),
+    ];
+    assert!(!bootstrap_only(&binary_source(&targets)));
+    std::fs::write(&actual, bootstrap).unwrap();
+    assert!(bootstrap_only(&binary_source(&targets)));
 }
 
 #[test]

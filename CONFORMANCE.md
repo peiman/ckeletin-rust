@@ -43,7 +43,7 @@ could help and whether either record omits a decision.
 
 **ARCH-004 note:** the compile-time claim applies to the cross-crate boundary — domain cannot import infrastructure/cli, enforced by Cargo. Intra-crate module isolation within the single `domain` crate is enforced at design level: Rust cannot cheaply compile-time-enforce intra-crate module boundaries. The multi-crate split is the documented upgrade path when domain grows. Routed to spec feedback (Wave 4) for requirement calibration.
 
-**ARCH-006 note.** `main.rs` supplies the binary name and package version, calls the command library and exits. The entry test checks the syntax of that bootstrap. Review the work done inside the command library separately.
+**ARCH-006 note.** `main.rs` supplies the binary name and package version, calls the command library and exits. The entry test reads the sole binary target from Cargo metadata and checks the syntax of its bootstrap, even if the source moves. Review the work done inside the command library separately.
 
 **ARCH-007** checks files on disk, including loose sources Cargo never builds.
 The framework checks direct declarations for public crates across targets.
@@ -171,7 +171,7 @@ failing status with the expected path. The restored workspace must pass.
 | Output isolation (domain/infra) | Clippy denies print_stdout and print_stderr in domain, infrastructure and runtime | linter | Partial | Print macros trigger the lints | Direct writer calls bypass these lints. Commands and entry lack them. |
 | Package location enforcement | `package_location.rs` and `arch_allowlist.rs` | test | Partial | Loose files and renamed private dependency | The dependency walk uses the host and default features. Review other targets and features separately. |
 | Nested checkout boundaries | `package_location.rs` and `scaffold_leftover_guard.rs` | test | Partial | Foreign tree beside owned sources | Marker fixtures cover selected layouts and scanners. |
-| Entry point minimality | `entry_boundary.rs` checks the syntax of `main.rs` against the expected call to `commands::run` and exit forwarding | test | Partial | `catches_work_inside_the_entry` | Review the work delegated to commands. The same call can hide different logic. Tests can cover known cases, but deciding which layer owns a calculation requires design context. |
+| Entry point minimality | `entry_boundary.rs` checks the source Cargo selects for the executable against the expected call to `commands::run` and exit forwarding | test | Partial | `catches_work_inside_the_entry`, `checks_the_declared_binary_even_when_main_rs_remains` | Review the work delegated to commands. The same call can hide different logic. Tests can cover known cases, but deciding which layer owns a calculation requires design context. |
 | Dependency injection over mocking | `mock_dependencies.rs` checks four exact package names | test | Partial | `checks_exact_package_names_only` | A package name cannot establish injection quality or whether an exception is justified. |
 | Three-stream output separation | Output and CLI tests inspect stdout, stderr and the audit log | test | Partial | `output.rs` and `cli.rs` | Review new output paths that the sampled commands do not exercise. |
 | Machine-readable output mode | CLI tests check JSON envelopes, command names and exit codes after parsing | test | Partial | `cli.rs` | Help, version flags and usage errors exit before dispatch. Review new commands and flag combinations. |

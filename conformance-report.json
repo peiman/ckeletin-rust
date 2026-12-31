@@ -486,7 +486,7 @@
         "cargo test --locked -p cli --test entry_boundary"
       ],
       "enforcement_level": "test",
-      "evidence": "The entry test compares the syntax of crates/cli/src/main.rs with the command call, binary identity arguments and exit forwarding. The command implementation still needs review.",
+      "evidence": "The entry test reads the binary source selected by Cargo and checks the command call, binary identity arguments and exit forwarding. The command implementation still needs review.",
       "status": "declared",
       "violation_evidence": null,
       "violation_tests": [
