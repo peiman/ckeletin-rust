@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The entry test now checks the binary source Cargo selects, even if an old `src/main.rs` remains. Existing projects can adopt the updated `crates/cli/tests/entry_boundary.rs` separately. Framework updates leave application tests in place.
+
 - New projects show their own JSON environment variable in `--help`. For example, `just init north-star` produces a CLI that advertises and reads `NORTH_STAR_JSON`. Existing projects keep their own command sources.
 
 - A project check that reads staged files now sees the staged content during update preview. Previously it saw the last commit, which could hide a refusal or reject an acceptable update. An exported `GIT_DIR` could also redirect preview writes into your staging area. The preview now clears repository-specific Git variables before creating its copy.
