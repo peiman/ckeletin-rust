@@ -18,9 +18,12 @@ and gaps. Keep scope in the mechanism or gap column.
 
 **Full** means the named check covers the stated boundary. **Partial** means
 some part still needs review. **Honor-system** means people enforce the
-decision. For the latter two, explain the gap and why it remains. The gate
-can check for an explanation. Reviewers must judge whether it is accurate
-and whether a decision is missing from both records.
+decision. Name the tool and what it checks, or describe the manual process
+if nothing is automated. For partial and manual decisions, explain what
+people still review and why. The gate rejects empty cells and common
+placeholders in the required mechanism and gap fields. Reviewers must judge
+whether the explanation is specific and accurate, whether another check
+could help and whether either record omits a decision.
 
 ---
 
@@ -62,7 +65,7 @@ failing status with the expected path. The restored workspace must pass.
 |----|-------|--------|----------|
 | CKSPEC-ENF-001 | Automated enforcement required | declared | Lefthook runs fmt and clippy at `pre-commit` and checks the subject at `commit-msg`. `just check` runs cargo-deny locally and in CI. |
 | CKSPEC-ENF-002 | Enforcement ladder | declared | compile-time (architecture), linter (OUT-005), CI (coverage, conform, init-smoke) |
-| CKSPEC-ENF-003 | Document enforcement gaps | declared | Partial and manual decisions require a gap. Review the explanation. |
+| CKSPEC-ENF-003 | Document enforcement gaps | declared | The gate checks for a mechanism and requires gap text for partial and manual decisions. Review the scope and reasoning. |
 | CKSPEC-ENF-004 | Enforcement audit table | declared | The gate compares decisions with `conformance-mapping.toml`. `enforcement_audit.rs` checks hook and gate wiring and samples decisions independently of the mapping. |
 | CKSPEC-ENF-005 | Conformance mapping completeness | declared | `just conform` is hermetic by default; checks both directions (spec IDs not in mapping, AND mapping IDs not in spec) |
 | CKSPEC-ENF-006 | Violation tests for enforcement claims | declared | 7 trybuild violation tests; `just conform` verifies each declared violation-test file exists and flags unproven above-honor claims |
@@ -160,21 +163,21 @@ failing status with the expected path. The restored workspace must pass.
 | Decision | Mechanism | Level | Status | Violation Test | Gap |
 |----------|-----------|-------|--------|----------------|-----|
 | Four-layer architecture | Cargo workspace and `entry_boundary.rs` | compiler and tests | Partial | trybuild and entry dependency tests | Crate boundaries cannot establish which layer owns a calculation. |
-| Directed dependencies | Cargo manifests and `entry_boundary.rs` | compiler and tests | Partial | trybuild and entry dependency tests | Entry edges are checked directly. Review new paths through intermediate crates. |
+| Directed dependencies | Cargo manifests and `entry_boundary.rs` | compiler and tests | Partial | trybuild and entry dependency tests | Review paths through intermediate crates. The entry test reads direct dependencies only. A graph walk could flag indirect edges, but classifying a new crate requires a layer assignment. |
 | CLI framework isolation | Cargo and the runtime parser denylist in `arch_allowlist.rs` | compiler and tests | Partial | trybuild checks direct clap imports | The runtime check recognizes four dependency keys. Aliases and target tables can escape it. |
 | Business logic isolation | domain Cargo.toml excludes infra deps | compile-time | Partial | trybuild import failures | Cargo separates crates. Module boundaries within the domain crate need design review. |
-| Infrastructure independence | Infrastructure manifest excludes domain and commands | compiler and tests | Partial | trybuild rejects domain and clap imports | Review indirect dependencies and changes to the re-export shim. |
+| Infrastructure independence | Infrastructure manifest excludes domain and commands | compiler and tests | Partial | trybuild rejects domain and clap imports | Review indirect dependencies and changes to the re-export shim. Cargo allows a helper crate to expose types from its own dependencies. A dependency graph alone cannot identify which types the shim should expose. |
 | Dependency boundary allowlist | `arch_allowlist.rs` compares normal dependency keys with project lists and public exceptions | test | Partial | Extra and missing keys | Keys alone miss renamed packages and target tables. Review the reasons for exceptions. |
 | Output isolation (domain/infra) | Clippy denies print_stdout and print_stderr in domain, infrastructure and runtime | linter | Partial | Print macros trigger the lints | Direct writer calls bypass these lints. Commands and entry lack them. |
 | Package location enforcement | `package_location.rs` and `arch_allowlist.rs` | test | Partial | Loose files and renamed private dependency | The dependency walk uses the host and default features. Review other targets and features separately. |
 | Nested checkout boundaries | `package_location.rs` and `scaffold_leftover_guard.rs` | test | Partial | Foreign tree beside owned sources | Marker fixtures cover selected layouts and scanners. |
-| Entry point minimality | `entry_boundary.rs` checks bootstrap syntax | test | Partial | `catches_work_inside_the_entry` | The syntax check cannot judge the work delegated to commands. |
+| Entry point minimality | `entry_boundary.rs` checks the syntax of `main.rs` against the expected call to `commands::run` and exit forwarding | test | Partial | `catches_work_inside_the_entry` | Review the work delegated to commands. The same call can hide different logic. Tests can cover known cases, but deciding which layer owns a calculation requires design context. |
 | Dependency injection over mocking | `mock_dependencies.rs` checks four exact package names | test | Partial | `checks_exact_package_names_only` | A package name cannot establish injection quality or whether an exception is justified. |
 | Three-stream output separation | Output and CLI tests inspect stdout, stderr and the audit log | test | Partial | `output.rs` and `cli.rs` | Review new output paths that the sampled commands do not exercise. |
 | Machine-readable output mode | CLI tests check JSON envelopes, command names and exit codes after parsing | test | Partial | `cli.rs` | Help, version flags and usage errors exit before dispatch. Review new commands and flag combinations. |
 | Typed output and errors | `Output::success` requires Serialize and Display. Output tests cover the total envelope and message helper | compiler and tests | Partial | `json_message_wraps_text_in_structured_data_field` | A bare string still type-checks. The optional prose style changes the envelope. |
 | Layered configuration | `config.rs` tests project defaults, file and environment precedence. CLI tests check overrides | test | Partial | `unknown_project_default_key_fails_load` | Review new application settings and precedence combinations outside the sampled options. |
-| Parser-derived catalog | `cli.rs` compares dispatch paths and long flags in both directions and separates root options and parser exits | test | Partial | `catalog_rejects_inventions` | Review aliases, short forms, positional arguments and option combinations separately. |
+| Parser-derived catalog | `cli.rs` compares dispatch paths and long flags in both directions and separates root options and parser exits | test | Partial | `catalog_rejects_inventions` | Review aliases, short forms, positional arguments and option combinations. The catalog comparison uses long flags. More parser tests could cover specific combinations, but valid combinations depend on the command. |
 | Code formatting | cargo fmt | optional hook, `just check` and CI | Full | — | No violation test |
 | Lint standards | clippy -D warnings | optional hook, `just check` and CI | Full | — | No violation test |
 | License + advisory scanning | cargo-deny | `just check` and CI | Full | — | PR history checks licenses, bans and sources. Advisories run on the tip. No violation test. |
