@@ -118,22 +118,25 @@ fn catches_work_inside_the_entry() {
         // The command layer owns all decisions.
         std::process::exit(commands::run(env!("CARGO_BIN_NAME"), env!("CARGO_PKG_VERSION"),));
     }"#;
-    assert!(bootstrap_only(source));
-    for statement in [
-        "let _tax = 20 * 25 / 100;",
-        r#"let _fast = std::env::var("MODE").is_ok();"#,
-        "return;",
-    ] {
-        assert!(!bootstrap_only(&source.replacen(
-            '{',
-            &format!("{{ {statement}"),
-            1
-        )));
+    for entry in [source.to_owned(), source.replace("));", "))")] {
+        assert!(bootstrap_only(&entry));
+        for statement in [
+            "let _tax = 20 * 25 / 100;",
+            r#"let _fast = std::env::var("MODE").is_ok();"#,
+            "return;",
+        ] {
+            assert!(!bootstrap_only(&entry.replacen(
+                '{',
+                &format!("{{ {statement}"),
+                1
+            )));
+        }
+        assert!(!bootstrap_only(
+            &entry.replace("CARGO_BIN_NAME", "CARGO_PKG_VERSION")
+        ));
+        assert!(!bootstrap_only(&entry.replace("))", ") + 1)")));
+        assert!(!bootstrap_only(&entry.replace("))", ") * 0)")));
     }
-    assert!(!bootstrap_only(
-        &source.replace("CARGO_BIN_NAME", "CARGO_PKG_VERSION")
-    ));
-    assert!(!bootstrap_only(&source.replace("));", ") + 1);")));
 }
 
 // Compare syntax, including the exit expression and both identity arguments.
@@ -143,6 +146,12 @@ fn bootstrap_only(source: &str) -> bool {
         return false;
     };
     actual.attrs.retain(|attr| !attr.path().is_ident("doc"));
+    // exit diverges, so the final call can also be the body's tail expression.
+    if let [syn::Item::Fn(main)] = actual.items.as_mut_slice()
+        && let [syn::Stmt::Expr(_, semi)] = main.block.stmts.as_mut_slice()
+    {
+        *semi = Some(Default::default());
+    }
     let expected: syn::File = syn::parse_quote! {
         fn main() {
             std::process::exit(commands::run(
