@@ -308,6 +308,29 @@ fn audit_log_written_under_config_home_by_default() {
 }
 
 #[test]
+fn empty_audit_path_fails_without_writing_in_the_parent_directory() {
+    let tmp = tempfile::tempdir().unwrap();
+    let config = write_config(
+        tmp.path(),
+        "log_file_enabled = true\nlog_file_best_effort = false\nlog_location = \"config\"\nlog_file_path = \"\"\n",
+    );
+    let home = tmp.path().join("config");
+    let result = audit_cmd(&home)
+        .arg("--config")
+        .arg(config)
+        .args(["--output", "json", "ping"])
+        .assert()
+        .code(1);
+    let response = parse_json_stdout(&result);
+    assert_eq!(response["status"], "error");
+    assert!(response["error"].to_string().contains("log_file_path"));
+    assert!(
+        !home.exists(),
+        "an invalid path must fail before creating files"
+    );
+}
+
+#[test]
 fn no_audit_flag_disables_the_log_file() {
     let tmp = tempfile::tempdir().unwrap();
     audit_cmd(tmp.path())

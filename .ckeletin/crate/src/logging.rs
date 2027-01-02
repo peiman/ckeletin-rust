@@ -295,9 +295,13 @@ fn audit_base_in(
 /// by `location`: `"config"` → `~/.config/<app>` (default), `"platform"` → the
 /// OS-native application-data directory. This keeps the audit log in a stable
 /// per-user place instead of wherever the binary happens to be invoked.
+/// A path without a filename stays invalid so an enabled audit log can
+/// report the configuration error before opening a file.
 pub fn resolve_audit_path(configured: &str, location: &str, app: &str) -> PathBuf {
     let p = Path::new(configured);
-    if p.is_absolute() {
+    // Joining an empty path or "." would turn the application directory
+    // into the filename. Leave invalid paths for the appender to reject.
+    if p.is_absolute() || p.file_name().is_none() {
         return p.to_path_buf();
     }
     audit_base_in(location, app, config_home(), platform_data_home()).join(p)
@@ -775,6 +779,17 @@ mod tests {
             Some(PathBuf::from("/d")),
         );
         assert_eq!(base, PathBuf::from("/c/myapp"));
+    }
+
+    #[test]
+    fn resolving_a_missing_filename_keeps_it_invalid() {
+        for path in ["", ".", ".."] {
+            let resolved = resolve_audit_path(path, "config", "myapp");
+            assert!(resolved.file_name().is_none(), "{resolved:?}");
+            assert!(prepare_file_appender(resolved.to_str().unwrap()).is_err());
+        }
+        let dotfile = resolve_audit_path(".audit", "config", "myapp");
+        assert!(dotfile.ends_with("myapp/.audit"));
     }
 
     #[test]

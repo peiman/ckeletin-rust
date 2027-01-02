@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- An empty audit path or `.` now reports a configuration error by default. Previously the log could appear one directory above the application and change that directory’s permissions. Set `log_file_path` to a filename or use `--no-audit` to turn logging off for one command.
+
 - New projects show their own JSON environment variable in `--help`. For example, `just init north-star` produces a CLI that advertises and reads `NORTH_STAR_JSON`. Existing projects keep their own command sources.
 
 - The Rust reference checks now reject missing or duplicate audit decisions, unclear enforcement statuses and missing gaps before publishing a conformance report. A required mechanism or gap cannot consist solely of `TODO`, `TBD`, `N/A` or a dash, regardless of case.
