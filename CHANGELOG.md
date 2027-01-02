@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The launcher test now runs the dependency check on real Cargo manifests. It accepts a development-only dependency and detects a bypassed production check. Existing applications can adopt the updated `crates/cli/tests/entry_boundary.rs` separately from framework updates.
+
 - The enforcement audit covers 15 previously omitted decisions, including settings, catalog generation and update ownership. It identifies unmatched violation tests and other limits of the checks.
 
 - JSON catalogs now distinguish root-only options and parser exits from inherited flags and dispatched commands. Strict decoders should allow `root_flags` and `parser_exits`. This change is in the application scaffold. Existing projects retain their own command and test code.

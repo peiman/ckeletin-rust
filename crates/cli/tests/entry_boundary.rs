@@ -29,13 +29,13 @@ fn entry_depends_on_commands_and_nothing_depends_on_entry() {
             .filter(|t| t["kind"][0] == kind)
             .count()
     };
-    assert_eq!(targets(entry, "bin"), 1);
     assert_eq!(targets(entry, "lib"), 0);
     let deps = package(entry)["dependencies"].as_array().unwrap();
     assert!(
         only_commands(deps),
         "unexpected executable dependencies: {deps:?}"
     );
+    assert_eq!(targets(entry, "bin"), 1);
     assert_eq!(targets("commands", "lib"), 1);
     assert_eq!(targets("commands", "bin"), 0);
     for pkg in packages {
@@ -58,13 +58,46 @@ fn only_commands(deps: &[Value]) -> bool {
 
 #[test]
 fn rejects_direct_domain_dependency() {
-    let mut deps = vec![
-        serde_json::json!({"name":"commands","kind":null}),
-        serde_json::json!({"name":"domain","kind":"dev"}),
-    ];
-    assert!(only_commands(&deps));
-    deps[1]["kind"] = Value::Null;
-    assert!(!only_commands(&deps));
+    // Run the real check against Cargo metadata. A predicate-only test stays
+    // green if the launcher check stops using the predicate.
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    std::fs::create_dir(root.join("src")).unwrap();
+    std::fs::write(root.join("src/main.rs"), "fn main() {}").unwrap();
+    for name in ["commands", "domain"] {
+        let dir = root.join(name);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("src/lib.rs"), "").unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            format!("[package]\nname='{name}'\nversion='0.1.0'\nedition='2024'\n"),
+        )
+        .unwrap();
+    }
+
+    let gate = "entry_depends_on_commands_and_nothing_depends_on_entry";
+    for (section, allowed) in [("dev-dependencies", true), ("dependencies", false)] {
+        let manifest = format!(
+            "[workspace]\n[package]\nname='cli'\nversion='0.1.0'\nedition='2024'\n\
+             [dependencies.commands]\npath='commands'\n[{section}.domain]\npath='domain'\n"
+        );
+        std::fs::write(root.join("Cargo.toml"), manifest).unwrap();
+        let output = Command::new(std::env::current_exe().unwrap())
+            .current_dir(root)
+            .args(["--exact", gate, "--nocapture", "--color", "never"])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let expected = if allowed { "ok" } else { "FAILED" };
+        assert!(
+            output.status.success() == allowed
+                && stdout.contains(&format!("test {gate} ... {expected}"))
+                && (allowed || stderr.contains("unexpected executable dependencies:")),
+            "expected {expected} for {section}, got {}\n{stdout}\n{stderr}",
+            output.status
+        );
+    }
 }
 
 fn binary_source(targets: &[Value]) -> String {
