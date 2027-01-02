@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An empty audit path or `.` now reports a configuration error by default. Previously the log could appear one directory above the application and change that directory’s permissions. Set `log_file_path` to a filename or use `--no-audit` to turn logging off for one command.
+
 - The entry test accepts the final exit call with or without a semicolon. Both forms must still forward the command status unchanged. Existing projects can adopt the change in `crates/cli/tests/entry_boundary.rs` independently of a framework update.
 
 - The entry test now checks the binary source Cargo selects, even if an old `src/main.rs` remains. Existing projects can adopt the updated `crates/cli/tests/entry_boundary.rs` separately. Framework updates leave application tests in place.
